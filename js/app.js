@@ -1034,7 +1034,7 @@
           <div class="li-e">${e.e}</div>
           <div class="grow"><div class="li-n">${e.n}</div><div class="li-d">${e.m}</div></div>
           <div class="li-k">${exAmount(e)}</div></summary>
-          <div class="exd-body"><p>${e.how}</p>${e.easy ? `<p class="muted"><b>Más fácil:</b> ${e.easy}</p>` : ''}</div>
+          <div class="exd-body"><div class="exd-demo">${window.demoSVG(e.id)}</div><p>${e.how}</p>${e.easy ? `<p class="muted"><b>Más fácil:</b> ${e.easy}</p>` : ''}</div>
         </details>`).join('')}</div>
       <p class="muted tiny" style="margin:-4px 4px 12px">Toca un ejercicio para ver cómo se hace. Haz las ${rounds} vueltas completas; entre vueltas el descanso es el doble.</p>
       <button class="btn" data-action="start-routine" data-id="${r.id}">▶ Empezar rutina</button>`);
@@ -1099,14 +1099,14 @@
       <div class="pl-ring-txt"><b id="plTime">${wo.left}</b><span>segundos</span></div></div>`;
     let main;
     if (s.kind === 'ready') {
-      main = `<div class="pl-label">PREPÁRATE</div><div class="pl-emoji">${wo.steps[1].ex.e}</div><div class="pl-name">${wo.steps[1].ex.n}</div>${timer(s.secs, 'var(--warn)')}`;
+      main = `<div class="pl-label">PREPÁRATE</div><div class="pl-demo sm">${window.demoSVG(wo.steps[1].ex.id)}</div><div class="pl-name">${wo.steps[1].ex.n}</div>${timer(s.secs, 'var(--warn)')}`;
     } else if (s.kind === 'rest') {
       main = `<div class="pl-label">DESCANSO</div><div class="pl-emoji">😮‍💨</div>${timer(s.secs, 'var(--ok)')}
         ${nextEx ? `<div class="pl-next">Siguiente: <b>${nextEx.ex.e} ${nextEx.ex.n}</b> · ${exAmount(nextEx.ex)}</div>` : ''}`;
     } else {
       const e = s.ex;
       main = `<div class="pl-label">VUELTA ${s.round} DE ${s.rounds}</div>
-        <div class="pl-emoji">${e.e}</div><div class="pl-name">${e.n}</div><div class="muted small">${e.m}</div>
+        <div class="pl-demo">${window.demoSVG(e.id)}</div><div class="pl-name">${e.n}</div><div class="muted small">${e.m}</div>
         ${e.type === 'time' ? timer(e.v, 'var(--brand)') : `<div class="pl-reps"><b>${e.v}</b><span>repeticiones</span></div>`}
         <p class="pl-how">${e.how}</p>
         ${e.easy ? `<p class="pl-how"><b>Más fácil:</b> ${e.easy}</p>` : ''}`;
