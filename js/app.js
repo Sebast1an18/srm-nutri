@@ -333,7 +333,7 @@
     else if (addState.tab === 'recientes') list = recents();
     else if (addState.tab === 'mios') list = S.customFoods;
     else if (addState.tab === 'chile') list = window.FOODS.filter((f) => f.cat === 'chile');
-    else if (['prep', 'dulces', 'bebidas', 'cecinas'].includes(addState.tab)) list = window.FOODS.filter((f) => f.cat === addState.tab);
+    else if (['prep', 'dulces', 'bebidas', 'cecinas', 'carnes', 'mar', 'legumbres', 'frutaverdura'].includes(addState.tab)) list = window.FOODS.filter((f) => f.cat === addState.tab);
     else list = allFoods();
     if (!list.length) {
       const msg = q ? 'No encontré ese alimento. Créalo abajo 👇'
@@ -366,7 +366,7 @@
       <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
         <input class="input" id="foodSearch" placeholder="Buscar alimento…" autocomplete="off" value="${esc(addState.q)}"/></div>
       <div class="chips scroll" id="foodTabs" style="margin-bottom:12px">
-        ${[['recientes', '🕒 Recientes'], ['prep', '🍳 Preparaciones'], ['chile', '🇨🇱 Chilenas'], ['cecinas', '🥓 Cecinas y paté'], ['dulces', '🍫 Dulces y snacks'], ['bebidas', '⚡ Bebidas'], ['todos', 'Todos'], ['mios', '⭐ Mis alimentos']].map(([id, n]) => `<button class="chip ${addState.tab === id ? 'on' : ''}" data-action="food-tab" data-t="${id}">${n}</button>`).join('')}
+        ${[['recientes', '🕒 Recientes'], ['prep', '🍳 Preparaciones'], ['chile', '🇨🇱 Chilenas'], ['carnes', '🥩 Carnes'], ['mar', '🐟 Pescados y mariscos'], ['legumbres', '🫘 Legumbres'], ['frutaverdura', '🥦 Frutas y verduras'], ['cecinas', '🥓 Cecinas y paté'], ['dulces', '🍫 Dulces y snacks'], ['bebidas', '⚡ Bebidas'], ['todos', 'Todos'], ['mios', '⭐ Mis alimentos']].map(([id, n]) => `<button class="chip ${addState.tab === id ? 'on' : ''}" data-action="food-tab" data-t="${id}">${n}</button>`).join('')}
       </div>
       <div id="foodList">${foodListHTML()}</div>
       <div class="btn-row" style="margin-top:14px">

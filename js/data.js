@@ -106,11 +106,11 @@ window.FOODS = [
 
 // Ingredientes que puedes marcar en tu despensa
 window.PANTRY_ITEMS = [
-  { g: 'Proteínas', items: ['huevo', 'pollo', 'carne molida', 'vacuno', 'cerdo', 'atún', 'salmón', 'pescado blanco', 'camarones', 'jamón', 'salchichas', 'vienesas', 'paté', 'salame', 'tofu'] },
+  { g: 'Proteínas', items: ['huevo', 'pollo', 'carne molida', 'vacuno', 'cerdo', 'cordero', 'mariscos', 'atún', 'salmón', 'pescado blanco', 'camarones', 'jamón', 'salchichas', 'vienesas', 'paté', 'salame', 'tofu'] },
   { g: 'Lácteos', items: ['leche', 'yogur', 'queso', 'quesillo', 'mantequilla'] },
   { g: 'Panes y cereales', items: ['pan', 'marraqueta', 'hallulla', 'arroz', 'pasta', 'avena', 'harina', 'quinoa', 'tortilla'] },
   { g: 'Legumbres', items: ['porotos', 'porotos granados', 'lentejas', 'garbanzos', 'arvejas'] },
-  { g: 'Verduras', items: ['papa', 'camote', 'zapallo', 'zapallo italiano', 'choclo', 'porotos verdes', 'acelga', 'espinaca', 'lechuga', 'tomate', 'zanahoria', 'cebolla', 'ajo', 'pepino', 'pimiento', 'champiñones', 'palta', 'brócoli', 'albahaca', 'cilantro'] },
+  { g: 'Verduras', items: ['papa', 'camote', 'zapallo', 'zapallo italiano', 'choclo', 'porotos verdes', 'acelga', 'betarraga', 'repollo', 'coliflor', 'apio', 'espinaca', 'lechuga', 'tomate', 'zanahoria', 'cebolla', 'ajo', 'pepino', 'pimiento', 'champiñones', 'palta', 'brócoli', 'albahaca', 'cilantro'] },
   { g: 'Frutas', items: ['plátano', 'manzana', 'frutillas', 'naranja', 'limón'] },
   { g: 'Otros', items: ['mantequilla de maní', 'almendras', 'chía', 'miel', 'aceitunas', 'mayonesa'] },
 ];
