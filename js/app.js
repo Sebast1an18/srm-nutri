@@ -59,6 +59,8 @@
     log: {},
     customFoods: [],
     customRecipes: [],
+    favRecipes: [],
+    shopping: [],
     pantry: [],
   };
   function load() {
@@ -71,7 +73,7 @@
   let S = load();
   const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
-  const ui = { tab: 'hoy', date: todayKey(), histRange: 7, recView: 'all', recCat: 'todas' };
+  const ui = { tab: 'hoy', date: todayKey(), histRange: 7, recView: 'all', recCat: 'todas', recQ: '', recMax: 0 };
 
   // ---------- Cálculos ----------
   function calcGoals(p) {
@@ -583,13 +585,17 @@
 
   // ===== RECETAS =====
   const RCATS = [
-    ['todas', 'Todas'], ['chilena', '🇨🇱 Chilenas'], ['huevos', '🍳 Huevos'], ['desayuno', '☀️ Desayunos'],
-    ['almuerzo', '🍽️ Almuerzos'], ['cena', '🌙 Cenas'], ['snack', '🍎 Snacks'], ['rapidas', '⚡ Rápidas'], ['mias', '⭐ Mis recetas'],
+    ['todas', 'Todas'], ['fav', '❤️ Favoritas'], ['chilena', '🇨🇱 Chilenas'], ['ensalada', '🥗 Ensaladas'], ['sopa', '🍲 Sopas y cremas'],
+    ['vegetariana', '🌱 Vegetarianas'], ['huevos', '🍳 Huevos'], ['desayuno', '☀️ Desayunos'], ['almuerzo', '🍽️ Almuerzos'], ['cena', '🌙 Cenas'],
+    ['snack', '🍎 Colaciones'], ['postre', '🍓 Postres'], ['rapidas', '⚡ Rápidas'], ['mias', '⭐ Mis recetas'],
   ];
   const canon = (x) => { const n = norm(x); return (window.ALIASES || {})[n] || n; };
   const haveSet = () => new Set(S.pantry.map(canon));
   const pantrySel = () => new Set(S.pantry.map(norm));
   const allRecipes = () => (S.customRecipes || []).concat(window.RECIPES);
+  const MEAT = new Set(['pollo', 'carne molida', 'vacuno', 'cerdo', 'cordero', 'mariscos', 'atún', 'salmón', 'pescado blanco', 'camarones', 'jurel', 'jamón', 'salchichas', 'vienesas', 'paté', 'salame'].map(canon));
+  const isVeg = (r) => !r.ing.some((x) => MEAT.has(canon(x.i)));
+  const isFav = (id) => (S.favRecipes || []).includes(id);
   function scoreRecipe(r) {
     const have = haveSet();
     const req = r.ing.filter((x) => !x.opt);
@@ -601,23 +607,51 @@
     if (c === 'todas') return true;
     if (c === 'rapidas') return r.t <= 15;
     if (c === 'mias') return !!r.custom;
+    if (c === 'fav') return isFav(r.id);
+    if (c === 'vegetariana') return isVeg(r);
     return (r.cat || []).includes(c);
   }
+  function recListHTML() {
+    const rem = G().k - totals(todayKey()).k;
+    const hasPantry = S.pantry.length > 0;
+    const cat = ui.recCat || 'todas';
+    const q = norm(ui.recQ || '');
+    const pool = allRecipes().filter((r) => inCat(r, cat)
+      && (!ui.recMax || r.k <= ui.recMax)
+      && (!q || norm(r.n + ' ' + r.ing.map((x) => x.i).join(' ')).includes(q)));
+    let recs = pool.map((r) => ({ r, s: scoreRecipe(r), fits: r.k <= rem }));
+    if (ui.recView === 'mine') {
+      recs.sort((a, b) => (b.s.score - a.s.score) || (b.fits - a.fits) || (b.r.p - a.r.p));
+      if (hasPantry && cat !== 'mias' && cat !== 'fav' && !q) recs = recs.filter((x) => x.s.score >= 0.5);
+    } else recs.sort((a, b) => a.r.n.localeCompare(b.r.n));
+
+    if (!recs.length) {
+      if (cat === 'mias') return `<div class="card empty"><div class="ee">⭐</div>Aún no tienes recetas propias.<br>Crea las que cocinas siempre y regístralas con un toque.</div>`;
+      if (cat === 'fav') return `<div class="card empty"><div class="ee">🤍</div>Aún no tienes favoritas.<br>Abre una receta y toca “Agregar a favoritas”.</div>`;
+      if (q) return `<div class="card empty"><div class="ee">🔎</div>No encontré recetas con “${esc(ui.recQ)}”.</div>`;
+      return `<div class="card empty"><div class="ee">🥲</div>Con lo que tienes no completo ninguna receta de esta categoría. Agrega ingredientes a tu despensa o toca “Ver todas”.</div>`;
+    }
+    return `<p class="muted tiny" style="margin:0 4px 8px">${recs.length} ${recs.length === 1 ? 'receta' : 'recetas'}</p>` + recs.map(({ r, s, fits }) => `
+      <button class="card recipe" data-action="open-recipe" data-id="${esc(r.id)}">
+        <div class="recipe-e">${esc(r.e)}</div>
+        <div class="grow">
+          <div class="recipe-n">${esc(r.n)}${isFav(r.id) ? ' ❤️' : ''}${r.custom ? ' <span class="tag">⭐ mía</span>' : ''}</div>
+          <div class="tags">
+            <span class="tag ${fits ? 'ok' : 'bad'}">${fits ? '✓ Cabe hoy' : 'Te pasarías'}</span>
+            <span class="tag">${fmt(r.k)} kcal</span><span class="tag">P ${r1(r.p)} g</span><span class="tag">⏱ ${r.t} min</span>
+            ${isVeg(r) ? '<span class="tag">🌱</span>' : ''}
+            ${hasPantry && s.total ? `<span class="tag ${s.score === 1 ? 'ok' : 'warn'}">${s.score === 1 ? '¡Tienes todo!' : `Tienes ${s.have}/${s.total}`}</span>` : ''}
+          </div>
+          ${hasPantry && s.total ? `<div class="match"><i style="width:${s.score * 100}%"></i></div>` : ''}
+        </div>
+      </button>`).join('');
+  }
+
   function renderRecetas() {
     const rem = G().k - totals(todayKey()).k;
     const hasPantry = S.pantry.length > 0;
     const cat = ui.recCat || 'todas';
-    const pool = allRecipes().filter((r) => inCat(r, cat));
-    let recs = pool.map((r) => ({ r, s: scoreRecipe(r), fits: r.k <= rem }));
-    if (ui.recView === 'mine') {
-      recs.sort((a, b) => (b.s.score - a.s.score) || (b.fits - a.fits) || (b.r.p - a.r.p));
-      if (hasPantry && cat !== 'mias') recs = recs.filter((x) => x.s.score >= 0.5);
-    } else recs.sort((a, b) => a.r.n.localeCompare(b.r.n));
-
-    const empty = cat === 'mias'
-      ? `<div class="card empty"><div class="ee">⭐</div>Aún no tienes recetas propias.<br>Crea las que cocinas siempre y regístralas con un toque.</div>`
-      : `<div class="card empty"><div class="ee">🥲</div>Con lo que tienes no completo ninguna receta de esta categoría. Agrega ingredientes a tu despensa o toca “Todas”.</div>`;
-
+    const pending = (S.shopping || []).filter((x) => !x.done).length;
     return `
       <div class="card">
         <div class="row between"><div><div class="bold">🧺 Mi despensa</div><div class="muted small">${S.pantry.length} ingredientes a la mano</div></div>
@@ -625,32 +659,60 @@
         ${hasPantry ? `<div class="chips" style="margin-top:12px">${S.pantry.slice(0, 18).map((p) => `<span class="chip">${esc(p)}</span>`).join('')}${S.pantry.length > 18 ? `<span class="chip">+${S.pantry.length - 18}</span>` : ''}</div>`
           : `<p class="muted small" style="margin-bottom:0">Marca lo que tienes en tu cocina y te recomendaré platos que puedes hacer ya mismo, dentro de tus calorías.</p>`}
       </div>
+      <button class="card row between" style="width:100%;text-align:left" data-action="open-shop">
+        <div><div class="bold">🛒 Lista de compras</div><div class="muted small">${(S.shopping || []).length ? `${pending} por comprar` : 'Vacía · agrega lo que te falta desde una receta'}</div></div>
+        <span class="chip on">Ver</span>
+      </button>
       <div class="alert" style="background:var(--card);border:1px solid var(--line)">
         ${rem > 0 ? `Hoy te quedan <b style="display:inline">${fmt(rem)} kcal</b>. Te marco en verde lo que cabe.` : `⛔ Hoy ya no te quedan calorías. Úsalas para planear mañana.`}
       </div>
-      <div class="chips scroll" style="margin-bottom:12px">${RCATS.map(([id, n]) => `<button class="chip ${cat === id ? 'on' : ''}" data-action="rec-cat" data-v="${id}">${n}</button>`).join('')}</div>
+      <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input class="input" id="recSearch" placeholder="Buscar receta o ingrediente…" autocomplete="off" value="${esc(ui.recQ || '')}"/></div>
+      <div class="chips scroll" style="margin-bottom:10px">${RCATS.map(([id, n]) => `<button class="chip ${cat === id ? 'on' : ''}" data-action="rec-cat" data-v="${id}">${n}</button>`).join('')}</div>
+      <div class="chips" style="margin-bottom:12px">${[[0, 'Cualquier kcal'], [300, '🔥 Hasta 300 kcal'], [500, 'Hasta 500 kcal']].map(([v, n]) => `<button class="chip ${(ui.recMax || 0) === v ? 'on' : ''}" data-action="rec-max" data-v="${v}">${n}</button>`).join('')}</div>
       <div class="seg">
         <button data-action="rec-view" data-v="mine" class="${ui.recView === 'mine' ? 'on' : ''}">Con mi despensa</button>
-        <button data-action="rec-view" data-v="all" class="${ui.recView === 'all' ? 'on' : ''}">Ver todas (${pool.length})</button>
+        <button data-action="rec-view" data-v="all" class="${ui.recView === 'all' ? 'on' : ''}">Ver todas</button>
       </div>
-      ${recs.length ? recs.map(({ r, s, fits }) => `
-        <button class="card recipe" data-action="open-recipe" data-id="${esc(r.id)}">
-          <div class="recipe-e">${esc(r.e)}</div>
-          <div class="grow">
-            <div class="recipe-n">${esc(r.n)}${r.custom ? ' <span class="tag">⭐ mía</span>' : ''}</div>
-            <div class="tags">
-              <span class="tag ${fits ? 'ok' : 'bad'}">${fits ? '✓ Cabe hoy' : 'Te pasarías'}</span>
-              <span class="tag">${fmt(r.k)} kcal</span><span class="tag">P ${r1(r.p)} g</span><span class="tag">⏱ ${r.t} min</span>
-              ${hasPantry && s.total ? `<span class="tag ${s.score === 1 ? 'ok' : 'warn'}">${s.score === 1 ? '¡Tienes todo!' : `Tienes ${s.have}/${s.total}`}</span>` : ''}
-            </div>
-            ${hasPantry && s.total ? `<div class="match"><i style="width:${s.score * 100}%"></i></div>` : ''}
-          </div>
-        </button>`).join('') : empty}
+      <div id="recList">${recListHTML()}</div>
       <button class="btn secondary" style="margin-top:4px" data-action="new-recipe">＋ Crear mi propia receta</button>`;
   }
 
+  // ----- Lista de compras -----
+  function addToShopping(items) {
+    S.shopping = S.shopping || [];
+    const have = new Set(S.shopping.filter((x) => !x.done).map((x) => norm(x.i)));
+    let n = 0;
+    for (const i of items) if (!have.has(norm(i))) { S.shopping.push({ i, done: false }); have.add(norm(i)); n++; }
+    save();
+    return n;
+  }
+  function openShopping() {
+    const list = S.shopping || [];
+    const done = list.filter((x) => x.done).length;
+    openSheet(`${sheetTitle('🛒 Lista de compras')}
+      <div class="row" style="margin-bottom:12px"><input class="input grow" id="shopNew" placeholder="Agregar algo a la lista"/><button class="chip on" data-action="shop-add">Agregar</button></div>
+      ${list.length ? `<div class="list">${list.map((x, i) => `<div class="li ${x.done ? 'shop-done' : ''}">
+          <button class="chk ${x.done ? 'on' : ''}" data-action="shop-toggle" data-i="${i}" aria-label="Comprado">${x.done ? '✓' : ''}</button>
+          <div class="grow li-n">${esc(x.i)}</div>
+          <button class="del" data-action="shop-del" data-i="${i}" aria-label="Quitar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>`).join('')}</div>` : `<div class="card empty"><div class="ee">🛒</div>Tu lista está vacía.<br>Abre una receta y toca “Agregar lo que me falta”.</div>`}
+      <div class="btn-row" style="margin-top:14px">
+        ${list.length ? '<button class="btn" data-action="shop-share">📤 Compartir lista</button>' : ''}
+        ${done ? `<button class="btn secondary" data-action="shop-to-pantry">🧺 Pasar ${done} comprados a mi despensa</button>
+          <button class="btn danger" data-action="shop-clear-done">Borrar comprados</button>` : ''}
+      </div>`, () => render());
+  }
+  async function shareShopping() {
+    const text = '🛒 Lista de compras (SRM Nutri)\n' + (S.shopping || []).filter((x) => !x.done).map((x) => '• ' + x.i).join('\n');
+    try {
+      if (navigator.share) { await navigator.share({ text }); return; }
+    } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); toast('Lista copiada 📋'); } catch { toast('No se pudo compartir'); }
+  }
+
   // ----- Mis recetas (crear / editar) -----
-  const RFORM_CATS = [['chilena', '🇨🇱 Chilena'], ['huevos', '🍳 Huevos'], ['desayuno', '☀️ Desayuno'], ['almuerzo', '🍽️ Almuerzo'], ['cena', '🌙 Cena'], ['snack', '🍎 Snack']];
+  const RFORM_CATS = [['chilena', '🇨🇱 Chilena'], ['huevos', '🍳 Huevos'], ['desayuno', '☀️ Desayuno'], ['almuerzo', '🍽️ Almuerzo'], ['cena', '🌙 Cena'], ['snack', '🍎 Colación'], ['ensalada', '🥗 Ensalada'], ['sopa', '🍲 Sopa'], ['postre', '🍓 Postre']];
   const rf = { id: null, cats: [] };
   function openRecipeForm(id) {
     const r = id ? (S.customRecipes || []).find((x) => x.id === id) : null;
@@ -738,7 +800,10 @@
     const have = haveSet();
     openSheet(`${sheetTitle('')}
       <div class="food-hero" style="margin-top:-30px"><div class="fe">${esc(r.e)}</div><div class="fn">${esc(r.n)}</div><div class="muted small">⏱ ${r.t} min · 1 porción</div>
-        ${r.custom ? `<button class="chip on" style="margin-top:10px" data-action="edit-recipe" data-id="${esc(r.id)}">✏️ Editar mi receta</button>` : ''}</div>
+        <div class="chips" style="justify-content:center;margin-top:10px">
+          <button class="chip ${isFav(r.id) ? 'on' : ''}" data-action="fav-recipe" data-id="${esc(r.id)}">${isFav(r.id) ? '❤️ En favoritas' : '🤍 Agregar a favoritas'}</button>
+          ${r.custom ? `<button class="chip on" data-action="edit-recipe" data-id="${esc(r.id)}">✏️ Editar</button>` : ''}
+          ${isVeg(r) ? '<span class="tag ok">🌱 Vegetariana</span>' : ''}</div></div>
       <div class="nutri-grid">
         <div class="ng"><b>${fmt(r.k)}</b><span>kcal</span></div>
         <div class="ng"><b style="color:var(--prot)">${r1(r.p)}</b><span>Proteína</span></div>
@@ -749,7 +814,8 @@
         <ul class="ing-list">${r.ing.map((x) => {
           const ok = have.has(canon(x.i));
           return `<li><span>${S.pantry.length ? `<span class="${ok ? 'have' : x.opt ? 'muted' : 'miss'}">${ok ? '✓' : x.opt ? '○' : '✗'}</span> ` : ''}${esc(x.i)}${x.opt ? ' <span class="muted tiny">(opcional)</span>' : ''}</span><span class="muted">${esc(x.q)}</span></li>`;
-        }).join('')}</ul></div>
+        }).join('')}</ul>
+        <button class="btn secondary" style="margin-top:12px" data-action="add-missing" data-id="${esc(r.id)}">🛒 ${S.pantry.length ? 'Agregar lo que me falta a la lista' : 'Agregar ingredientes a la lista de compras'}</button></div>
       ${r.steps.length ? `<div class="card"><div class="bold" style="margin-bottom:8px">Preparación</div>
         <ol class="steps">${r.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></div>` : ''}
       <div class="field"><label>Porciones que comerás</label>
@@ -1262,6 +1328,33 @@
     'clear-pantry': () => { S.pantry = []; save(); openPantry(); },
     'rec-view': (el) => { ui.recView = el.dataset.v; render(); },
     'rec-cat': (el) => { ui.recCat = el.dataset.v; render(); },
+    'rec-max': (el) => { ui.recMax = +el.dataset.v; render(); },
+    'fav-recipe': (el) => {
+      const id = el.dataset.id; S.favRecipes = S.favRecipes || [];
+      const i = S.favRecipes.indexOf(id);
+      if (i >= 0) S.favRecipes.splice(i, 1); else S.favRecipes.push(id);
+      save(); el.classList.toggle('on', i < 0); el.textContent = i < 0 ? '❤️ En favoritas' : '🤍 Agregar a favoritas';
+      toast(i < 0 ? 'Agregada a favoritas ❤️' : 'Quitada de favoritas');
+    },
+    'add-missing': (el) => {
+      const r = allRecipes().find((x) => x.id === el.dataset.id); if (!r) return;
+      const have = haveSet();
+      const need = r.ing.filter((x) => !x.opt && !(S.pantry.length && have.has(canon(x.i)))).map((x) => x.i);
+      const n = addToShopping(need);
+      toast(n ? `🛒 ${n} ${n === 1 ? 'ingrediente agregado' : 'ingredientes agregados'} a la lista` : 'Ya tienes todo o ya estaba en la lista ✓');
+    },
+    'open-shop': openShopping,
+    'shop-toggle': (el) => { const it = S.shopping[+el.dataset.i]; it.done = !it.done; save(); openShopping(); },
+    'shop-del': (el) => { S.shopping.splice(+el.dataset.i, 1); save(); openShopping(); },
+    'shop-add': () => { const v = $('#shopNew').value.trim(); if (v) { addToShopping([v]); openShopping(); } },
+    'shop-clear-done': () => { S.shopping = S.shopping.filter((x) => !x.done); save(); openShopping(); },
+    'shop-to-pantry': () => {
+      const done = S.shopping.filter((x) => x.done);
+      for (const x of done) if (!pantrySel().has(norm(x.i))) S.pantry.push(x.i);
+      S.shopping = S.shopping.filter((x) => !x.done); save(); openShopping();
+      toast(`🧺 ${done.length} a tu despensa`);
+    },
+    'shop-share': shareShopping,
     'new-recipe': () => openRecipeForm(null),
     'edit-recipe': (el) => openRecipeForm(el.dataset.id),
     'rf-cat': (el) => {
@@ -1315,6 +1408,7 @@
 
   document.addEventListener('input', (ev) => {
     const t = ev.target;
+    if (t.id === 'recSearch') { ui.recQ = t.value; $('#recList').innerHTML = recListHTML(); return; }
     if (t.id === 'foodSearch') { addState.q = t.value; $('#foodList').innerHTML = foodListHTML(); }
     else if (t.id === 'qty') { ps.qty = t.value; updatePortion(); }
     else if (['qK', 'qP', 'qC', 'qG'].includes(t.id)) updateQuick();
@@ -1328,6 +1422,7 @@
   });
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && ev.target.id === 'pantryNew') actions['add-pantry']();
+    if (ev.key === 'Enter' && ev.target.id === 'shopNew') actions['shop-add']();
     if (ev.key === 'Escape' && S.profile) closeSheet();
   });
 

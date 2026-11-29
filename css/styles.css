@@ -408,3 +408,8 @@ details.exd summary::-webkit-details-marker { display: none; }
 .pl-demo.sm { width: min(170px, 45vw); }
 .exd-demo { width: 170px; background: var(--card-2); border-radius: 16px; margin: 0 0 8px; padding: 4px 6px 0; }
 .ex-thumb { width: 44px; height: 44px; flex-shrink: 0; background: var(--card-2); border-radius: 12px; padding: 2px; }
+
+/* ============ Lista de compras ============ */
+.chk { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line); display: grid; place-items: center; font-weight: 800; flex-shrink: 0; color: var(--on-brand); }
+.chk.on { background: var(--brand); border-color: var(--brand); }
+.shop-done .li-n { text-decoration: line-through; color: var(--muted); }
