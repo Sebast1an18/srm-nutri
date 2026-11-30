@@ -37,7 +37,7 @@
   const addDays = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
   const r0 = (n) => Math.round(n || 0);
   const r1 = (n) => Math.round((n || 0) * 10) / 10;
-  const fmt = (n) => r0(n).toLocaleString('es');
+  const fmt = (n) => String(r0(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -62,6 +62,7 @@
     favRecipes: [],
     shopping: [],
     pantry: [],
+    weeklySeen: null,
   };
   function load() {
     try {
@@ -95,13 +96,36 @@
   const getDay = (k) => S.log[k] || { entries: [], water: 0 };
   function ensureDay(k) { if (!S.log[k]) S.log[k] = { entries: [], water: 0 }; return S.log[k]; }
   function totals(k, excludeId) {
-    const t = { k: 0, p: 0, c: 0, g: 0 };
+    const t = { k: 0, p: 0, c: 0, g: 0, fi: 0, sa: 0, na: 0, az: 0, nd: 0 };
     for (const e of getDay(k).entries) {
       if (e.id === excludeId) continue;
       t.k += e.k; t.p += e.p; t.c += e.c; t.g += e.g;
+      const m = entryMicro(e);
+      if (m) { t.fi += m.fi; t.sa += m.sa; t.na += m.na; t.az += m.az; } else t.nd++;
     }
     return t;
   }
+
+  // ----- Fibra, grasa saturada, sodio, azúcar -----
+  const MICROS = [
+    { key: 'fi', n: 'Fibra', u: 'g', e: '🌾', min: true },
+    { key: 'sa', n: 'Grasa saturada', u: 'g', e: '🧈' },
+    { key: 'na', n: 'Sodio', u: 'mg', e: '🧂' },
+    { key: 'az', n: 'Azúcar', u: 'g', e: '🍬' },
+  ];
+  const mvec = (a, f = 1) => (a ? { fi: a[0] * f, sa: a[1] * f, na: a[2] * f, az: a[3] * f } : null);
+  const foodMicro = (f, grams) => mvec(f.mi || (window.MICRO || {})[f.id], grams / 100);
+  function entryMicro(e) {
+    if (e.fid && e.grams) { const f = foodById(e.fid); return f ? foodMicro(f, e.grams) : null; }
+    if (e.rid) return mvec((window.RMICRO || {})[e.rid], e.srv || 1);
+    return null;
+  }
+  // Límites recomendados (OMS / guías): fibra 14 g por cada 1000 kcal, saturada y azúcar < 10% de las kcal, sodio < 2000 mg
+  const microGoals = () => {
+    const k = G().k;
+    return { fi: Math.max(25, Math.round((14 * k) / 1000)), sa: Math.round((k * 0.1) / 9), na: 2000, az: Math.round((k * 0.1) / 4) };
+  };
+  const mfmt = (m, v) => (m.u === 'mg' ? fmt(v) : r1(v));
   const mealTotal = (k, m) => getDay(k).entries.filter((e) => e.meal === m).reduce((a, e) => a + e.k, 0);
 
   const allFoods = () => S.customFoods.concat(window.FOODS);
@@ -115,6 +139,53 @@
     if (!getDay(k).entries.length) k = addDays(k, -1);
     while (ok(k)) { n++; k = addDays(k, -1); }
     return n;
+  }
+
+  // ----- Calorías de referencia: basal, mantenimiento, déficit, máximo -----
+  function energy() {
+    const p = S.profile; if (!p) return null;
+    const base = calcGoals({ ...p, goal: 'mantener' });
+    const floor = p.sex === 'm' ? 1500 : 1200;
+    const r10 = (v) => Math.max(floor, Math.round(v / 10) * 10);
+    return { bmr: base.bmr, tdee: base.tdee, d250: r10(base.tdee - 250), d500: r10(base.tdee - 500), d750: r10(base.tdee - 750), sup: Math.round((base.tdee + 300) / 10) * 10, max: G().k, floor };
+  }
+
+  // ----- Resumen semanal -----
+  const weekStart = (k) => { const d = parseKey(k); return addDays(k, -((d.getDay() + 6) % 7)); };
+  function dayCheck(k) {
+    const g = G(), t = totals(k), day = getDay(k), has = day.entries.length > 0;
+    const f = { k: t.k <= g.k, c: t.c <= g.c, g: t.g <= g.g, p: t.p >= g.p * 0.9 };
+    return { k, t, has, f, all: has && f.k && f.c && f.g && f.p, day };
+  }
+  function weekReport(start) {
+    const g = G(), E = energy();
+    const days = Array.from({ length: 7 }, (_, i) => dayCheck(addDays(start, i)));
+    const reg = days.filter((d) => d.has);
+    const sum = (fn) => reg.reduce((a, d) => a + fn(d), 0);
+    const avg = (fn) => (reg.length ? sum(fn) / reg.length : 0);
+    const foods = {};
+    let big = null, wk = 0, wkMin = 0, wkKcal = 0;
+    for (const d of days) {
+      for (const e of d.day.entries) {
+        const f = (foods[e.n] = foods[e.n] || { n: e.n, e: e.e, x: 0, k: 0 });
+        f.x++; f.k += e.k;
+        if (!big || e.k > big.e.k) big = { e, k: d.k };
+      }
+      for (const w of d.day.workouts || []) { wk++; wkMin += w.min || 0; wkKcal += w.kcal || 0; }
+    }
+    const allOk = days.filter((d) => d.all).length;
+    const n = days.filter((d) => d.k <= todayKey()).length || 7; // días transcurridos
+    const score = (reg.length / n) * 30 + (allOk / n) * 50 + Math.min(1, (wk * 7) / (3 * n)) * 20;
+    const balance = E ? sum((d) => E.tdee - d.t.k) : null;
+    const over = reg.filter((d) => !d.f.k).sort((a, b) => b.t.k - a.t.k);
+    const best = reg.filter((d) => d.all).sort((a, b) => b.t.p - a.t.p)[0];
+    return {
+      start, days, reg, allOk, n, kOk: reg.filter((d) => d.f.k).length, wk, wkMin, wkKcal, big, balance, best, worst: over[0],
+      avg: { k: avg((d) => d.t.k), p: avg((d) => d.t.p), c: avg((d) => d.t.c), g: avg((d) => d.t.g), fi: avg((d) => d.t.fi), sa: avg((d) => d.t.sa), na: avg((d) => d.t.na), az: avg((d) => d.t.az) },
+      water: avg((d) => d.day.water || 0),
+      top: Object.values(foods).sort((a, b) => b.x - a.x || b.k - a.k).slice(0, 5),
+      nota: Math.round((1 + (6 * score) / 100) * 10) / 10, g,
+    };
   }
 
   // Revisión estricta: ¿esta adición rompe algún límite?
@@ -223,8 +294,45 @@
       <div class="m-sub" style="${over ? 'color:var(--bad)' : ''}">${sub}</div></div>`;
   }
 
+  function microCell(m, val, goal) {
+    const pct = goal ? Math.min(100, (val / goal) * 100) : 0;
+    const over = !m.min && val > goal;
+    const col = m.min ? (val >= goal ? 'var(--ok)' : 'var(--brand)') : over ? 'var(--bad)' : val > goal * 0.9 ? 'var(--warn)' : 'var(--ok)';
+    return `<div class="mc"><div class="mc-top"><span>${m.e} ${m.n}</span></div>
+      <div class="mc-val" style="${over ? 'color:var(--bad)' : ''}">${mfmt(m, val)}<span class="muted"> / ${mfmt(m, goal)} ${m.u}</span></div>
+      <div class="bar thin"><i style="width:${pct}%;background:${col}"></i></div>
+      <div class="tiny muted">${m.min ? (val >= goal ? '✓ Meta cumplida' : 'Mínimo recomendado') : over ? `Te pasaste ${mfmt(m, val - goal)} ${m.u}` : 'Máximo recomendado'}</div></div>`;
+  }
+  // Fila de nutrientes extra para una porción
+  const microRow = (m) => (m ? `<div class="nutri-grid mini">${MICROS.map((x) => `<div class="ng"><b>${mfmt(x, m[x.key])}<small>${x.u}</small></b><span>${x.n === 'Grasa saturada' ? 'G. saturada' : x.n}</span></div>`).join('')}</div>` : '');
+
+  function openEnergy() {
+    openSheet(`${sheetTitle('Tus calorías')}${energyHTML()}`);
+  }
+  function energyHTML() {
+    const E = energy();
+    if (!E) return '<p class="muted">Completa tu perfil para calcular tus calorías.</p>';
+    const p = S.profile;
+    const row = (ico, name, val, desc, cur) => `<div class="en-row ${cur ? 'cur' : ''}"><div class="en-ico">${ico}</div>
+      <div class="grow"><div class="bold">${name}${cur ? ' <span class="tag ok">Tu meta</span>' : ''}</div><div class="tiny muted">${desc}</div></div>
+      <div class="en-val">${fmt(val)}<span>kcal</span></div></div>`;
+    const cur = G().k;
+    return `<div class="card en-card">
+      ${row('🛌', 'Metabolismo basal', E.bmr, 'Lo que gasta tu cuerpo en reposo total')}
+      ${row('⚖️', 'Mantenimiento', E.tdee, 'Comer esto = mantener tu peso actual', cur === E.tdee)}
+      ${row('⛔', 'Máximo diario', E.max, 'Tu tope en la app. El modo estricto no te deja pasarlo')}
+      <div class="en-sep">📉 Déficit calórico (para bajar de peso)</div>
+      ${row('🟢', 'Déficit leve', E.d250, '≈ ¼ kg menos por semana', cur === E.d250)}
+      ${row('🟡', 'Déficit moderado', E.d500, '≈ ½ kg menos por semana (recomendado)', cur === E.d500)}
+      ${row('🔴', 'Déficit fuerte', E.d750, '≈ ¾ kg menos por semana', cur === E.d750)}
+      <div class="en-sep">📈 Superávit (para ganar masa)</div>
+      ${row('💪', 'Superávit', E.sup, 'Mantenimiento + 300 kcal', cur === E.sup)}
+      </div>
+      <p class="tiny muted" style="margin:4px 4px 0">Calculado con tu peso (${p.weight} kg), estatura, edad y actividad (fórmula Mifflin-St Jeor). Nunca bajamos de ${fmt(E.floor)} kcal, el mínimo seguro. 1 kg de grasa ≈ 7.700 kcal.</p>`;
+  }
+
   function renderHoy() {
-    const k = ui.date, g = G(), t = totals(k), day = getDay(k);
+    const k = ui.date, g = G(), t = totals(k), day = getDay(k), E = energy(), mg = microGoals();
     const isToday = k === todayKey();
     const pct = t.k / g.k;
     let pill;
@@ -283,12 +391,21 @@
         ${pill}
       </div>
 
+      ${E ? `<button class="card energy-strip" data-action="open-energy">
+        <div class="es"><b>${fmt(E.tdee)}</b><span>⚖️ Mantenimiento</span></div>
+        <div class="es"><b>${fmt(E.d500)}</b><span>📉 Déficit</span></div>
+        <div class="es"><b>${fmt(E.max)}</b><span>⛔ Máximo</span></div>
+        ${day.entries.length ? `<div class="es-bal ${t.k <= E.tdee ? 'ok' : 'bad'}">${t.k <= E.tdee ? `Hoy vas en <b>déficit de ${fmt(E.tdee - t.k)} kcal</b>` : `Hoy estás <b>${fmt(t.k - E.tdee)} kcal sobre tu mantenimiento</b>`} <span class="muted">ⓘ</span></div>` : ''}
+      </button>` : ''}
+
       <div class="card">
         <div class="macros">
           ${macroBar('Proteína', t.p, g.p, 'var(--prot)', true)}
           ${macroBar('Carbos', t.c, g.c, 'var(--carb)', false)}
           ${macroBar('Grasa', t.g, g.g, 'var(--fat)', false)}
         </div>
+        <div class="micro-grid">${MICROS.map((m) => microCell(m, t[m.key], mg[m.key])).join('')}</div>
+        ${t.nd ? `<p class="tiny muted" style="margin:8px 0 0">${t.nd} ${t.nd === 1 ? 'registro rápido no tiene' : 'registros rápidos no tienen'} fibra, sodio ni azúcar.</p>` : ''}
       </div>
 
       ${meals}
@@ -398,6 +515,7 @@
       </div>
       <div class="chips" id="quickQty" style="margin-top:10px"></div>
       <div class="nutri-grid" id="nGrid"></div>
+      <div id="mGrid"></div>
       <div class="impact" id="impact"></div>
       <div id="strictBox"></div>
       <div class="field"><label>Comida</label>
@@ -417,6 +535,7 @@
       <div class="ng"><b style="color:var(--prot)">${r1(n.p)}</b><span>Proteína</span></div>
       <div class="ng"><b style="color:var(--carb)">${r1(n.c)}</b><span>Carbos</span></div>
       <div class="ng"><b style="color:var(--fat)">${r1(n.g)}</b><span>Grasa</span></div>`;
+    $('#mGrid').innerHTML = microRow(foodMicro(f, grams));
     const { viol, t, g } = check(n, ps.editId);
     const cur = Math.min(100, (t.k / g.k) * 100);
     const addW = Math.max(0, Math.min(100 - cur, (n.k / g.k) * 100));
@@ -515,6 +634,13 @@
         <div class="field"><label>Carbohidratos (g)</label><input class="input" id="nfC" type="number" inputmode="decimal"/></div>
         <div class="field"><label>Grasa (g)</label><input class="input" id="nfG" type="number" inputmode="decimal"/></div>
       </div>
+      <p class="small bold" style="margin:4px 4px 8px">Opcional</p>
+      <div class="grid2">
+        <div class="field"><label>Fibra (g)</label><input class="input" id="nfFi" type="number" inputmode="decimal"/></div>
+        <div class="field"><label>Grasa saturada (g)</label><input class="input" id="nfSa" type="number" inputmode="decimal"/></div>
+        <div class="field"><label>Sodio (mg)</label><input class="input" id="nfNa" type="number" inputmode="decimal"/></div>
+        <div class="field"><label>Azúcares (g)</label><input class="input" id="nfAz" type="number" inputmode="decimal"/></div>
+      </div>
       <button class="btn" data-action="save-food">Guardar alimento</button>`);
   }
   function saveFood() {
@@ -522,6 +648,7 @@
     if (!n || !por || !(k >= 0) || $('#nfK').value === '') return toast('Completa nombre, porción y calorías');
     const f100 = (v) => r1(((+v || 0) / por) * 100);
     const food = { id: 'c' + uid(), n, e: $('#nfE').value.trim() || '🍽️', por, pn: $('#nfPn').value.trim() || 'porción', k: f100(k), p: f100($('#nfP').value), c: f100($('#nfC').value), g: f100($('#nfG').value), custom: true };
+    if (['#nfFi', '#nfSa', '#nfNa', '#nfAz'].some((s) => $(s).value !== '')) food.mi = ['#nfFi', '#nfSa', '#nfNa', '#nfAz'].map((s) => f100($(s).value));
     S.customFoods.unshift(food); save();
     toast('Alimento guardado');
     openFood(food, { meal: addState.meal });
@@ -553,7 +680,14 @@
 
     const list = Object.keys(S.log).filter((k) => S.log[k].entries.length).sort().reverse().slice(0, 60);
 
+    let wr = weekReport(weekStart(today)), wLbl = 'Esta semana';
+    if (!wr.reg.length) { wr = weekReport(addDays(weekStart(today), -7)); wLbl = 'Semana pasada'; }
     return `
+      <button class="card week-cta" data-action="open-week" data-k="${wr.start}">
+        <div class="wc-ico">📊</div>
+        <div class="grow"><div class="bold">Resumen semanal</div><div class="tiny muted">${wLbl}: ${wr.allOk} ${wr.allOk === 1 ? 'día' : 'días'} cumpliendo todo · ${wr.reg.length}/${wr.n} registrados</div></div>
+        <div class="wc-nota" style="color:${notaColor(wr.nota)}">${wr.nota.toFixed(1)}</div>
+      </button>
       <div class="seg">
         <button data-action="hist-range" data-n="7" class="${n === 7 ? 'on' : ''}">7 días</button>
         <button data-action="hist-range" data-n="30" class="${n === 30 ? 'on' : ''}">30 días</button>
@@ -581,6 +715,106 @@
           <div class="center"><div class="bold" style="${over ? 'color:var(--bad)' : ''}">${fmt(t.k)}</div><div class="tiny muted">/ ${fmt(g.k)}</div></div>
         </button>`;
       }).join('')}</div>` : `<div class="card empty"><div class="ee">📅</div>Cuando registres comidas, aquí verás cada día guardado.</div>`}`;
+  }
+
+  // ===== RESUMEN SEMANAL =====
+  const notaColor = (n) => (n >= 6 ? 'var(--ok)' : n >= 4 ? 'var(--warn)' : 'var(--bad)');
+  function openWeek(start) {
+    const W = weekReport(start), g = W.g, mg = microGoals(), today = todayKey();
+    const end = addDays(start, 6);
+    const d0 = parseKey(start), d1 = parseKey(end);
+    const range = `${d0.getDate()}${d0.getMonth() !== d1.getMonth() ? ' ' + d0.toLocaleDateString('es', { month: 'short' }) : ''} al ${d1.getDate()} ${d1.toLocaleDateString('es', { month: 'short' })}`;
+    const isCur = start === weekStart(today);
+    const msg = !W.reg.length ? 'No registraste comidas esta semana.'
+      : W.nota >= 6.5 ? '¡Semana brutal! Seguiste tu plan casi perfecto. 🏆'
+      : W.nota >= 5.5 ? 'Muy buena semana, vas por buen camino. 💪'
+      : W.nota >= 4 ? 'Semana aprobada, pero se puede mejorar. 👊'
+      : 'Semana difícil. La próxima la sacamos adelante. 🙌';
+    const DN = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const dayRows = W.days.map((d) => {
+      const dd = parseKey(d.k);
+      const future = d.k > today;
+      let ico, txt, col = '';
+      if (future) { ico = '·'; txt = 'Aún no llega'; }
+      else if (!d.has) { ico = '—'; txt = 'Sin registro'; }
+      else if (d.all) { ico = '✅'; txt = 'Cumpliste todo'; col = 'var(--ok)'; }
+      else {
+        const fails = [];
+        if (!d.f.k) fails.push(`+${fmt(d.t.k - g.k)} kcal`);
+        if (!d.f.c) fails.push('carbos');
+        if (!d.f.g) fails.push('grasa');
+        if (!d.f.p) fails.push('poca proteína');
+        ico = d.f.k ? '⚠️' : '⛔'; txt = (d.f.k ? 'Casi: ' : 'Te pasaste: ') + fails.join(', '); col = d.f.k ? 'var(--warn)' : 'var(--bad)';
+      }
+      return `<button class="wk-day" data-action="goto-day" data-k="${d.k}" ${!d.has ? 'disabled' : ''}>
+        <span class="wk-dn">${DN[dd.getDay()]} ${dd.getDate()}</span><span class="wk-ico">${ico}</span>
+        <span class="grow small" style="color:${col || 'var(--muted)'}">${txt}</span>
+        <span class="bold small">${d.has ? fmt(d.t.k) : ''}</span></button>`;
+    }).join('');
+    const avgRow = (name, v, goal, u, min) => {
+      const bad = min ? v < goal : v > goal;
+      return `<div class="wk-avg"><span>${name}</span><span class="bold" style="color:${bad ? 'var(--bad)' : 'var(--ok)'}">${u === 'mg' ? fmt(v) : r0(v)} ${u}</span><span class="tiny muted">${min ? 'mín' : 'máx'} ${u === 'mg' ? fmt(goal) : r0(goal)}</span></div>`;
+    };
+    const tips = [];
+    if (W.reg.length) {
+      if (W.reg.length < 5) tips.push('📝 Registra todos los días: lo que no se anota, no se controla.');
+      if (W.avg.p < g.p * 0.9) tips.push(`🍗 Te faltó proteína (promedio ${r0(W.avg.p)} g de ${g.p} g). Suma huevo, pollo, atún o legumbres.`);
+      if (W.avg.fi < mg.fi * 0.7) tips.push('🌾 Comiste poca fibra. Agrega verduras, fruta, avena o legumbres.');
+      if (W.avg.na > mg.na) tips.push('🧂 Mucho sodio. Ojo con cecinas, pan, snacks salados y sopas de sobre.');
+      if (W.avg.az > mg.az) tips.push('🍬 Mucha azúcar. Cambia bebidas y galletas por versiones zero o fruta.');
+      if (W.avg.sa > mg.sa) tips.push('🧈 Mucha grasa saturada. Prefiere carnes magras y menos frituras.');
+      if (W.wk < 2) tips.push('🏋️ Entrena al menos 3 veces: la sección Ejercicio tiene rutinas de 15–25 min.');
+      if (!tips.length) tips.push('⭐ Todo en orden. ¡Repite esta semana!');
+    }
+    openSheet(`${sheetTitle('Resumen semanal')}
+      <div class="datenav" style="margin-top:-6px">
+        <button class="dn-btn" data-action="open-week" data-k="${addDays(start, -7)}" aria-label="Semana anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="dn-label" style="text-transform:none">Semana del ${range}</div>
+        <button class="dn-btn" data-action="open-week" data-k="${addDays(start, 7)}" ${isCur ? 'disabled' : ''} aria-label="Semana siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="card wk-hero">
+        <div class="wk-nota" style="color:${notaColor(W.nota)}">${W.nota.toFixed(1)}</div>
+        <div class="tiny muted">Nota de la semana (1 a 7)${isCur ? ' · en curso' : ''}</div>
+        <div class="bold" style="margin-top:6px">${msg}</div>
+      </div>
+      <div class="stats3">
+        <div class="stat"><b style="color:var(--ok)">${W.allOk}/${W.n}</b><span>Días cumpliendo todo</span></div>
+        <div class="stat"><b>${W.kOk}/${W.reg.length}</b><span>Días en meta kcal</span></div>
+        <div class="stat"><b>${fmt(W.avg.k)}</b><span>Promedio kcal</span></div>
+      </div>
+      ${W.balance != null && W.reg.length ? `<div class="alert ${W.balance >= 0 ? 'ok' : 'bad'}" style="margin-bottom:12px">
+        ${W.balance >= 0 ? `<b>📉 Déficit total: ${fmt(W.balance)} kcal</b>Comparado con tu mantenimiento. Equivale a ≈ <b style="display:inline">${r1(W.balance / 7700)} kg</b> de grasa menos.`
+          : `<b>📈 Superávit total: ${fmt(-W.balance)} kcal</b>Comiste sobre tu mantenimiento. Equivale a ≈ <b style="display:inline">${r1(-W.balance / 7700)} kg</b> de más.`}</div>` : ''}
+      <div class="card"><div class="bold" style="margin-bottom:6px">Día a día</div>${dayRows}</div>
+      ${W.reg.length ? `
+      <div class="card"><div class="bold" style="margin-bottom:6px">Lo destacado</div>
+        ${W.best ? `<div class="wk-hl">🏆 <span>Mejor día: <b>${dateLabel(W.best.k, true)}</b> · ${fmt(W.best.t.k)} kcal y ${r0(W.best.t.p)} g de proteína</span></div>` : ''}
+        ${W.worst ? `<div class="wk-hl">😬 <span>Día más pasado: <b>${dateLabel(W.worst.k, true)}</b> · ${fmt(W.worst.t.k)} kcal (+${fmt(W.worst.t.k - g.k)})</span></div>` : ''}
+        ${W.big ? `<div class="wk-hl">🔥 <span>Lo que más calorías te sumó: <b>${esc(W.big.e.n)}</b> · ${fmt(W.big.e.k)} kcal (${dateLabel(W.big.k)})</span></div>` : ''}
+        <div class="wk-hl">🏋️ <span>${W.wk ? `${W.wk} ${W.wk === 1 ? 'entrenamiento' : 'entrenamientos'} · ${W.wkMin} min · ${fmt(W.wkKcal)} kcal quemadas` : 'No registraste entrenamientos'}</span></div>
+        <div class="wk-hl">💧 <span>Agua: ${r1(W.water)} vasos al día en promedio</span></div>
+      </div>
+      <div class="card"><div class="bold" style="margin-bottom:6px">Lo que más comiste</div>
+        ${W.top.map((f) => `<div class="wk-top"><span>${esc(f.e || '🍽️')}</span><span class="grow">${esc(f.n)}</span><span class="tiny muted">${f.x}× · ${fmt(f.k)} kcal</span></div>`).join('')}</div>
+      <div class="card"><div class="bold" style="margin-bottom:6px">Promedio diario</div>
+        ${avgRow('🔥 Calorías', W.avg.k, g.k, 'kcal')}
+        ${avgRow('🍗 Proteína', W.avg.p, g.p, 'g', true)}
+        ${avgRow('🍚 Carbohidratos', W.avg.c, g.c, 'g')}
+        ${avgRow('🥑 Grasa', W.avg.g, g.g, 'g')}
+        ${MICROS.map((m) => avgRow(`${m.e} ${m.n}`, W.avg[m.key], mg[m.key], m.u, m.min)).join('')}</div>
+      <div class="card"><div class="bold" style="margin-bottom:6px">Para la próxima semana</div>
+        ${tips.map((t) => `<div class="wk-hl">${t}</div>`).join('')}</div>` : ''}
+      <p class="center tiny muted">“Cumplir todo” = no pasarte de calorías, carbos ni grasa y llegar al 90% de tu proteína.</p>`);
+  }
+  // Mostrar automáticamente el resumen de la semana pasada una vez por semana
+  function maybeWeekly() {
+    if (!S.profile) return;
+    const cur = weekStart(todayKey());
+    if (S.weeklySeen === cur) return;
+    const prev = addDays(cur, -7);
+    const had = Array.from({ length: 7 }, (_, i) => getDay(addDays(prev, i)).entries.length).some(Boolean);
+    S.weeklySeen = cur; save();
+    if (had && !$('#sheet').classList.contains('open')) { openWeek(prev); toast('📊 Tu resumen de la semana pasada'); }
   }
 
   // ===== RECETAS =====
@@ -810,6 +1044,7 @@
         <div class="ng"><b style="color:var(--carb)">${r.c}</b><span>Carbos</span></div>
         <div class="ng"><b style="color:var(--fat)">${r.g}</b><span>Grasa</span></div>
       </div>
+      ${microRow(mvec((window.RMICRO || {})[r.id]))}
       <div class="card"><div class="bold" style="margin-bottom:4px">Ingredientes</div>
         <ul class="ing-list">${r.ing.map((x) => {
           const ok = have.has(canon(x.i));
@@ -870,9 +1105,11 @@
           <div class="ng"><b style="color:var(--carb)">${g.c}</b><span>Carb. máx</span></div>
           <div class="ng"><b style="color:var(--fat)">${g.g}</b><span>Grasa máx</span></div>
         </div>
-        ${g.tdee ? `<p class="muted tiny" style="margin:10px 0 0">Tu gasto estimado: ${fmt(g.tdee)} kcal/día (metabolismo basal ${fmt(g.bmr)}).</p>` : ''}
+        <div class="tiny muted" style="margin:10px 0 0">Además: fibra mín. ${microGoals().fi} g · saturada máx. ${microGoals().sa} g · sodio máx. ${fmt(microGoals().na)} mg · azúcar máx. ${microGoals().az} g</div>
         <button class="btn secondary" style="margin-top:12px" data-action="edit-goals">Ajustar metas manualmente</button>
       </div>
+
+      ${S.profile ? `<div class="section-title">Tus calorías</div>${energyHTML()}` : ''}
 
       <div class="section-title">Modo de control</div>
       ${Object.entries(STRICT).map(([id, m]) => `
@@ -1312,7 +1549,9 @@
       } else if (confirm('¿Salir del entrenamiento? No se guarda porque duró menos de 2 minutos.')) { closePlayer(); render(); }
     },
     'close-player': () => { closePlayer(); ui.tab = 'ejercicio'; render(); },
-    'goto-day': (el) => { ui.date = el.dataset.k; ui.tab = 'hoy'; render(); window.scrollTo(0, 0); },
+    'goto-day': (el) => { if ($('#sheet').classList.contains('open')) closeSheet(); ui.date = el.dataset.k; ui.tab = 'hoy'; render(); window.scrollTo(0, 0); },
+    'open-week': (el) => openWeek(el.dataset.k),
+    'open-energy': openEnergy,
     'edit-pantry': openPantry,
     'toggle-pantry': (el) => {
       togglePantry(el.dataset.i);
@@ -1444,13 +1683,13 @@
   // Al volver a la app otro día, saltar a hoy
   let lastDay = todayKey();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && todayKey() !== lastDay) { lastDay = todayKey(); ui.date = lastDay; render(); }
+    if (document.visibilityState === 'visible' && todayKey() !== lastDay) { lastDay = todayKey(); ui.date = lastDay; render(); maybeWeekly(); }
   });
 
   // ---------- Inicio ----------
   applyTheme();
   render();
-  if (!S.profile) openProfile(true);
+  if (!S.profile) openProfile(true); else maybeWeekly();
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

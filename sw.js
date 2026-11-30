@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin internet
-const CACHE = 'srm-nutri-v11';
+const CACHE = 'srm-nutri-v12';
 const FILES = [
-  './', './index.html', './css/styles.css', './js/data.js', './js/data-chile.js', './js/data-extra.js', './js/data-recetas.js', './js/data-ejercicio.js', './js/demos.js', './js/app.js',
+  './', './index.html', './css/styles.css', './js/data.js', './js/data-chile.js', './js/data-extra.js', './js/data-recetas.js', './js/data-micro.js', './js/data-ejercicio.js', './js/demos.js', './js/app.js',
   './manifest.webmanifest', './icons/srm_icono_claro.svg', './icons/srm_icono_dorado.svg', './icons/srm_logo_claro.svg', './icons/srm_logo_dorado.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
 ];
 
