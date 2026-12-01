@@ -177,8 +177,79 @@
     ['m_subway', 'Subway', 'Pollo teriyaki 15 cm', '🥖', 160, 11, 23, 2.5, 260, '1 sub de 15 cm', 2, 0.8, 420, 7],
     ['m_starbucks', 'Starbucks', 'Latte grande', '☕', 46, 2.5, 3.8, 2.4, 470, '1 vaso grande', 0, 1.5, 40, 3.8],
     ['m_dunkin', "Dunkin'", 'Donut glaseada', '🍩', 410, 5, 49, 22, 60, '1 donut', 1.5, 10, 330, 20],
+    // ---- Pollo y carnes listos para sartén / horno ----
+    ['m_pfpechugaapanada', 'PF', 'Pechuga de pollo apanada (para sartén)', '🍗', 230, 15, 15, 12, 100, '1 filete', 1, 2.5, 500, 1],
+    ['m_pffiletitos', 'PF', 'Filetitos de pollo apanados', '🍗', 240, 15, 16, 13, 100, '4 filetitos', 1, 2.5, 550, 1],
+    ['m_pfmilanesapollo', 'PF', 'Milanesa de pollo', '🍗', 230, 14, 17, 12, 100, '1 milanesa', 1, 2.5, 520, 1],
+    ['m_pfmilanesavacuno', 'PF', 'Milanesa de vacuno', '🥩', 250, 14, 16, 14, 100, '1 milanesa', 1, 4, 520, 1],
+    ['m_pfpollomarinado', 'PF', 'Filete de pollo marinado (crudo)', '🍗', 120, 20, 2, 3.5, 120, '1 filete', 0, 1, 450, 1],
+    ['m_pfcroquetas', 'PF', 'Croquetas de pollo', '🍗', 230, 10, 20, 12, 90, '3 croquetas', 1, 2.5, 550, 1],
+    ['m_sppechugaapanada', 'Super Pollo', 'Pechuga apanada', '🍗', 230, 15, 15, 12, 100, '1 filete', 1, 2.5, 500, 1],
+    ['m_spmilanesa', 'Super Pollo', 'Milanesa de pollo', '🍗', 230, 14, 17, 12, 100, '1 milanesa', 1, 2.5, 520, 1],
+    ['m_spmarinado', 'Super Pollo', 'Pechuga marinada (cruda)', '🍗', 120, 20, 2, 3.5, 120, '1 filete', 0, 1, 450, 1],
+    ['m_armilanesa', 'Ariztía', 'Milanesa de pollo', '🍗', 230, 14, 17, 12, 100, '1 milanesa', 1, 2.5, 520, 1],
+    ['m_armarinado', 'Ariztía', 'Filetes de pechuga marinados (crudos)', '🍗', 120, 20, 2, 3.5, 120, '1 filete', 0, 1, 450, 1],
+    ['m_dppechuga', 'Don Pollo', 'Pechuga deshuesada (cruda)', '🍗', 115, 23, 0, 2, 150, '1 filete', 0, 0.6, 60, 0],
+    ['m_dpapanado', 'Don Pollo', 'Pollo apanado', '🍗', 240, 15, 16, 13, 100, '1 porción', 1, 2.5, 550, 1],
+    // ---- Congelados ----
+    ['m_mccain', 'McCain', 'Papas prefritas (al horno)', '🍟', 150, 2.5, 23, 5, 100, '1 porción', 2, 1, 200, 0.5],
+    ['m_mvpapas', 'Minuto Verde', 'Papas prefritas (al horno)', '🍟', 150, 2.5, 23, 5, 100, '1 porción', 2, 1, 200, 0.5],
+    ['m_mvmix', 'Minuto Verde', 'Mix de verduras', '🥦', 50, 2.5, 8, 0.5, 100, '1 taza', 3, 0.1, 30, 3],
+    ['m_fmarvejas', 'Frutos del Maipo', 'Arvejas congeladas', '🫛', 80, 5, 14, 0.4, 100, '¾ taza', 5, 0.1, 5, 4],
+    ['m_fmchoclo', 'Frutos del Maipo', 'Choclo congelado', '🌽', 85, 3, 19, 1.2, 100, '¾ taza', 2.5, 0.2, 5, 5],
+    ['m_fmfrutillas', 'Frutos del Maipo', 'Frutillas congeladas', '🍓', 32, 0.7, 7.7, 0.3, 150, '1 taza', 2, 0, 1, 4.9],
+    ['m_fmberries', 'Frutos del Maipo', 'Mix de berries', '🫐', 45, 1, 10, 0.3, 150, '1 taza', 4, 0, 1, 6],
+    // ---- Nestlé: chocolates, cereales y más ----
+    ['m_prestigio', 'Nestlé', 'Prestigio', '🍫', 490, 4, 60, 26, 33, '1 barra', 2, 20, 80, 50],
+    ['m_kitkat', 'Nestlé', 'Kit Kat 4 barritas', '🍫', 520, 6.5, 60, 27, 41.5, '1 unidad', 2, 16, 60, 48],
+    ['m_kitkatchunky', 'Nestlé', 'Kit Kat Chunky', '🍫', 515, 6, 61, 27, 40, '1 barra', 2, 16, 60, 50],
+    ['m_galak', 'Nestlé', 'Galak chocolate blanco', '🍫', 550, 7, 58, 32, 25, '1 barra', 0, 19, 100, 58],
+    ['m_crunch', 'Nestlé', 'Crunch', '🍫', 510, 6, 62, 26, 30, '1 barra', 2, 15, 110, 52],
+    ['m_nesclassic', 'Nestlé', 'Chocolate Classic de leche', '🍫', 540, 7, 57, 31, 25, '4 cuadritos', 2, 18, 90, 52],
+    ['m_nesquikcereal', 'Nestlé', 'Nesquik cereal', '🥣', 380, 8, 78, 4, 30, '1 taza', 6, 1.2, 150, 25],
+    ['m_milocereal', 'Nestlé', 'Milo cereal', '🥣', 385, 8, 77, 4, 30, '1 taza', 6, 1.5, 200, 23],
+    ['m_fitnessbarra', 'Nestlé', 'Fitness barra de cereal', '🌾', 380, 6, 73, 7, 23.5, '1 barra', 5, 3, 150, 25],
+    ['m_nesquikpolvo', 'Nestlé', 'Nesquik en polvo', '🍫', 375, 3.5, 85, 3, 20, '2 cucharadas', 6, 1.8, 80, 75],
+    ['m_nesquikbeb', 'Nestlé', 'Nesquik chocolate cajita', '🍫', 75, 3, 11.5, 2, 200, '1 cajita (200 ml)', 0.5, 1.3, 60, 10.5],
+    ['m_nemanjar', 'Nestlé', 'Manjar', '🍯', 315, 6.5, 55, 7.5, 20, '1 cucharada', 0, 4.7, 130, 50],
+    ['m_chandelle', 'Nestlé', 'Chandelle postre chocolate', '🍮', 120, 3, 19, 3.5, 110, '1 pote', 0.5, 2.2, 80, 15],
+    // ---- McKay (Nestlé) ----
+    ['m_niza', 'McKay', 'Galletas Niza', '🍪', 450, 7, 72, 15, 30, '6 galletas', 2, 7, 400, 22],
+    ['m_obsesion', 'McKay', 'Galletas Obsesión', '🍪', 490, 5.5, 66, 23, 30, '3 galletas', 2.5, 11, 250, 33],
+    ['m_mckaymant', 'McKay', 'Galletas de mantequilla', '🍪', 470, 6.5, 68, 19, 30, '5 galletas', 1.5, 9, 350, 25],
+    ['m_mckaysoda', 'McKay', 'Galletas soda', '🍘', 430, 9.5, 70, 12, 30, '6 galletas', 2.5, 5, 850, 3],
+    // ---- Otros dulces ----
+    ['m_costaleche', 'Costa', 'Chocolate de leche', '🍫', 540, 7, 57, 31, 25, '4 cuadritos', 2, 18, 90, 52],
+    ['m_rocklets', 'Arcor', 'Rocklets', '🍬', 470, 5, 70, 19, 40, '1 bolsita', 2, 11, 60, 65],
+    ['m_bonobonblanco', 'Arcor', 'Bon o Bon blanco', '🍬', 550, 7, 56, 33, 15, '1 bombón', 0.5, 14, 90, 45],
+    ['m_arcorgomitas', 'Arcor', 'Gomitas', '🍬', 330, 4, 79, 0, 40, '1 bolsita', 0, 0, 40, 50],
+    ['m_frunaalfajor', 'Fruna', 'Alfajor', '🍪', 440, 5, 64, 18, 40, '1 alfajor', 1.5, 9, 200, 40],
+    // ---- Snacks salados ----
+    ['m_layscorte', "Lay's", 'Corte Americano', '🥔', 536, 6.5, 52, 34, 30, '1 bolsita', 4, 3.5, 550, 0.5],
+    ['m_doritosqueso', 'Doritos', 'Queso', '🌮', 500, 7, 60, 25, 30, '1 bolsita', 4, 3, 650, 3],
+    ['m_ramitasqueso', 'Evercrisp', 'Ramitas queso', '🥨', 500, 7, 60, 25, 30, '1 bolsita', 2, 10, 1000, 2],
+    ['m_ramitassal', 'Evercrisp', 'Ramitas saladas', '🥨', 490, 7, 62, 23, 30, '1 bolsita', 2, 10, 1200, 1.5],
+    ['m_cheesetris', 'Evercrisp', 'Cheese Tris', '🧀', 520, 6, 58, 29, 30, '1 bolsita', 1.5, 11, 900, 3],
+    ['m_twistos', 'Twistos', 'Tostaditas', '🍞', 430, 10, 66, 13, 30, '1 paquete', 4, 1.5, 700, 5],
+    ['m_natuchips', 'Natuchips', 'Chips de plátano', '🍌', 520, 2, 60, 30, 30, '1 bolsita', 4, 15, 300, 5],
+    ['m_mpramitas', 'Marco Polo', 'Ramitas', '🥨', 490, 7, 62, 23, 30, '1 bolsita', 2, 10, 1200, 1.5],
+    ['m_pringlesqueso', 'Pringles', 'Queso', '🥔', 525, 5, 53, 32, 30, '1 porción', 3, 3.5, 600, 3],
+    ['m_pringlescebolla', 'Pringles', 'Crema y cebolla', '🥔', 525, 5, 53, 32, 30, '1 porción', 3, 3.5, 600, 3],
   ];
   for (const [id, b, n, e, k, p, c, g, por, pn, fi, sa, na, az] of R) {
     window.FOODS.push({ id, cat: 'marcas', b, n: `${n} (${b})`, alt: b, e, k, p, c, g, por, pn, mi: [fi, sa, na, az] });
+  }
+  // Marca de productos que ya estaban en otras categorías
+  const TAG = {
+    super8: 'Nestlé', sahnenuss: 'Nestlé', trencito: 'Nestlé', triton: 'McKay', morocha: 'McKay', kuky: 'McKay',
+    frac: 'Costa', chubi: 'Costa', rolls: 'Costa', bonobon: 'Arcor', lays: "Lay's", doritos: 'Doritos', cheetos: 'Cheetos', ramitas: 'Evercrisp',
+    monster: 'Monster', monsterultra: 'Monster', score: 'Score', scorezero: 'Score', redbull: 'Red Bull', redbullzero: 'Red Bull',
+    cocacola: 'Coca-Cola', cocazero: 'Coca-Cola', nectar: "Watt's", gatorade: 'Gatorade',
+  };
+  // McKay y Savory son de Nestlé: que aparezcan al buscar "nestlé"
+  const NESTLE = new Set(['Nestlé', 'McKay', 'Savory']);
+  for (const f of window.FOODS) {
+    if (TAG[f.id]) { f.b = TAG[f.id]; f.alt = ((f.alt || '') + ' ' + f.b).trim(); }
+    if (f.b && NESTLE.has(f.b) && !/nestl/i.test(f.alt || '')) f.alt = (f.alt || '') + ' nestle';
   }
 })();

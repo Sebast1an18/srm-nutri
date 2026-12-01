@@ -453,7 +453,7 @@
     else if (addState.tab === 'recientes') list = recents();
     else if (addState.tab === 'mios') list = S.customFoods;
     else if (addState.tab === 'chile') list = window.FOODS.filter((f) => f.cat === 'chile');
-    else if (addState.tab === 'marcas') list = window.FOODS.filter((f) => f.cat === 'marcas' && (!addState.brand || f.b === addState.brand));
+    else if (addState.tab === 'marcas') list = window.FOODS.filter((f) => f.b && (!addState.brand || f.b === addState.brand));
     else if (['prep', 'dulces', 'bebidas', 'cecinas', 'carnes', 'mar', 'legumbres', 'frutaverdura'].includes(addState.tab)) list = window.FOODS.filter((f) => f.cat === addState.tab);
     else list = allFoods();
     if (!list.length) {
@@ -462,7 +462,7 @@
         : 'Aún no creas alimentos propios.';
       return `<div class="empty"><div class="ee">🔎</div>${msg}</div>`;
     }
-    const brands = !q && addState.tab === 'marcas' ? [...new Set(window.FOODS.filter((f) => f.cat === 'marcas').map((f) => f.b))].sort((a, b) => a.localeCompare(b, 'es')) : null;
+    const brands = !q && addState.tab === 'marcas' ? [...new Set(window.FOODS.filter((f) => f.b).map((f) => f.b))].sort((a, b) => a.localeCompare(b, 'es')) : null;
     return `${brands ? `<div class="chips scroll" style="margin-bottom:10px">${['', ...brands].map((b) => `<button class="chip ${(addState.brand || '') === b ? 'on' : ''}" data-action="food-brand" data-b="${esc(b)}">${b ? esc(b) : 'Todas las marcas'}</button>`).join('')}</div>` : ''}<div class="list">${list.slice(0, 150).map((f) => {
       const pk = f.k * f.por / 100;
       return `<button class="li" data-action="pick-food" data-id="${f.id}">
