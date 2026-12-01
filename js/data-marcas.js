@@ -178,6 +178,7 @@
     ['m_starbucks', 'Starbucks', 'Latte grande', '☕', 46, 2.5, 3.8, 2.4, 470, '1 vaso grande', 0, 1.5, 40, 3.8],
     ['m_dunkin', "Dunkin'", 'Donut glaseada', '🍩', 410, 5, 49, 22, 60, '1 donut', 1.5, 10, 330, 20],
     // ---- Pollo y carnes listos para sartén / horno ----
+    ['m_pfpolloplancha', 'PF', 'Pollo a la plancha 80 g (listo, solo calentar)', '🍗', 119, 18.3, 0.5, 4.9, 80, '1 unidad (80 g)', 0, 1.1, 684, 0.5],
     ['m_pfpechugaapanada', 'PF', 'Pechuga de pollo apanada (para sartén)', '🍗', 230, 15, 15, 12, 100, '1 filete', 1, 2.5, 500, 1],
     ['m_pffiletitos', 'PF', 'Filetitos de pollo apanados', '🍗', 240, 15, 16, 13, 100, '4 filetitos', 1, 2.5, 550, 1],
     ['m_pfmilanesapollo', 'PF', 'Milanesa de pollo', '🍗', 230, 14, 17, 12, 100, '1 milanesa', 1, 2.5, 520, 1],
