@@ -40,6 +40,7 @@
   const fmt = (n) => String(r0(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const NL = String.fromCharCode(10);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   function dateLabel(k, long = false) {
@@ -117,7 +118,7 @@
   const foodMicro = (f, grams) => mvec(f.mi || (window.MICRO || {})[f.id], grams / 100);
   function entryMicro(e) {
     if (e.fid && e.grams) { const f = foodById(e.fid); return f ? foodMicro(f, e.grams) : null; }
-    if (e.rid) return mvec((window.RMICRO || {})[e.rid], e.srv || 1);
+    if (e.rid) { const cr = (S.customRecipes || []).find((x) => x.id === e.rid); return mvec(cr ? cr.mi : (window.RMICRO || {})[e.rid], e.srv || 1); }
     return null;
   }
   // Límites recomendados (OMS / guías): fibra 14 g por cada 1000 kcal, saturada y azúcar < 10% de las kcal, sodio < 2000 mg
@@ -428,7 +429,7 @@
   }
 
   // ===== Agregar comida =====
-  const addState = { meal: 'almuerzo', tab: 'recientes', q: '' };
+  const addState = { meal: 'almuerzo', tab: 'recientes', q: '', brand: '' };
 
   function recents() {
     const seen = new Set(), out = [];
@@ -452,6 +453,7 @@
     else if (addState.tab === 'recientes') list = recents();
     else if (addState.tab === 'mios') list = S.customFoods;
     else if (addState.tab === 'chile') list = window.FOODS.filter((f) => f.cat === 'chile');
+    else if (addState.tab === 'marcas') list = window.FOODS.filter((f) => f.cat === 'marcas' && (!addState.brand || f.b === addState.brand));
     else if (['prep', 'dulces', 'bebidas', 'cecinas', 'carnes', 'mar', 'legumbres', 'frutaverdura'].includes(addState.tab)) list = window.FOODS.filter((f) => f.cat === addState.tab);
     else list = allFoods();
     if (!list.length) {
@@ -460,7 +462,8 @@
         : 'Aún no creas alimentos propios.';
       return `<div class="empty"><div class="ee">🔎</div>${msg}</div>`;
     }
-    return `<div class="list">${list.slice(0, 120).map((f) => {
+    const brands = !q && addState.tab === 'marcas' ? [...new Set(window.FOODS.filter((f) => f.cat === 'marcas').map((f) => f.b))].sort((a, b) => a.localeCompare(b, 'es')) : null;
+    return `${brands ? `<div class="chips scroll" style="margin-bottom:10px">${['', ...brands].map((b) => `<button class="chip ${(addState.brand || '') === b ? 'on' : ''}" data-action="food-brand" data-b="${esc(b)}">${b ? esc(b) : 'Todas las marcas'}</button>`).join('')}</div>` : ''}<div class="list">${list.slice(0, 150).map((f) => {
       const pk = f.k * f.por / 100;
       return `<button class="li" data-action="pick-food" data-id="${f.id}">
         <div class="li-e">${esc(f.e || '🍽️')}</div>
@@ -485,7 +488,7 @@
       <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
         <input class="input" id="foodSearch" placeholder="Buscar alimento…" autocomplete="off" value="${esc(addState.q)}"/></div>
       <div class="chips scroll" id="foodTabs" style="margin-bottom:12px">
-        ${[['recientes', '🕒 Recientes'], ['prep', '🍳 Preparaciones'], ['chile', '🇨🇱 Chilenas'], ['carnes', '🥩 Carnes'], ['mar', '🐟 Pescados y mariscos'], ['legumbres', '🫘 Legumbres'], ['frutaverdura', '🥦 Frutas y verduras'], ['cecinas', '🥓 Cecinas y paté'], ['dulces', '🍫 Dulces y snacks'], ['bebidas', '⚡ Bebidas'], ['todos', 'Todos'], ['mios', '⭐ Mis alimentos']].map(([id, n]) => `<button class="chip ${addState.tab === id ? 'on' : ''}" data-action="food-tab" data-t="${id}">${n}</button>`).join('')}
+        ${[['recientes', '🕒 Recientes'], ['marcas', '🏷️ Marcas'], ['prep', '🍳 Preparaciones'], ['chile', '🇨🇱 Chilenas'], ['carnes', '🥩 Carnes'], ['mar', '🐟 Pescados y mariscos'], ['legumbres', '🫘 Legumbres'], ['frutaverdura', '🥦 Frutas y verduras'], ['cecinas', '🥓 Cecinas y paté'], ['dulces', '🍫 Dulces y snacks'], ['bebidas', '⚡ Bebidas'], ['todos', 'Todos'], ['mios', '⭐ Mis alimentos']].map(([id, n]) => `<button class="chip ${addState.tab === id ? 'on' : ''}" data-action="food-tab" data-t="${id}">${n}</button>`).join('')}
       </div>
       <div id="foodList">${foodListHTML()}</div>
       <div class="btn-row" style="margin-top:14px">
@@ -947,59 +950,247 @@
 
   // ----- Mis recetas (crear / editar) -----
   const RFORM_CATS = [['chilena', '🇨🇱 Chilena'], ['huevos', '🍳 Huevos'], ['desayuno', '☀️ Desayuno'], ['almuerzo', '🍽️ Almuerzo'], ['cena', '🌙 Cena'], ['snack', '🍎 Colación'], ['ensalada', '🥗 Ensalada'], ['sopa', '🍲 Sopa'], ['postre', '🍓 Postre']];
-  const rf = { id: null, cats: [] };
+  const rf = { id: null, cats: [], items: [], srv: 1, q: '', manual: null };
   function openRecipeForm(id) {
     const r = id ? (S.customRecipes || []).find((x) => x.id === id) : null;
     rf.id = r ? r.id : null;
     rf.cats = r ? [...(r.cat || [])] : [];
-    const ingTxt = r ? r.ing.map((x) => x.i + (x.q ? ', ' + x.q : '') + (x.opt ? ' (opcional)' : '')).join('\n') : '';
+    rf.srv = r ? r.srv || 1 : 1;
+    rf.q = '';
+    rf.manual = r ? { k: r.k, p: r.p, c: r.c, g: r.g } : null;
+    rf.items = r ? r.ing.map((x) => (x.fid && foodById(x.fid) ? { fid: x.fid, gr: x.gr || 100 } : { name: x.i, q: x.q, legacy: true })) : [];
     openSheet(`${sheetTitle(r ? 'Editar receta' : 'Nueva receta')}
       <div class="grid2" style="grid-template-columns:70px 1fr">
         <div class="field"><label>Ícono</label><input class="input center" id="rfE" maxlength="2" value="${esc(r ? r.e : '🍽️')}"/></div>
-        <div class="field"><label>Nombre</label><input class="input" id="rfN" value="${esc(r ? r.n : '')}" placeholder="Ej: Huevos a la paila"/></div>
+        <div class="field"><label>Nombre</label><input class="input" id="rfN" value="${esc(r ? r.n : '')}" placeholder="Ej: Pollo con arroz"/></div>
       </div>
       <div class="field"><label>Categoría (puedes elegir varias)</label>
         <div class="chips" id="rfCats">${RFORM_CATS.map(([v, n]) => `<button class="chip ${rf.cats.includes(v) ? 'on' : ''}" data-action="rf-cat" data-v="${v}">${n}</button>`).join('')}</div></div>
-      <div class="field"><label>Ingredientes (uno por línea: ingrediente, cantidad)</label>
-        <textarea class="input" id="rfIng" rows="5" placeholder="huevo, 2&#10;tomate, 1&#10;cebolla, 1/4 (opcional)">${esc(ingTxt)}</textarea></div>
+      <div class="field"><label>Ingredientes y cantidades</label>
+        <div id="rfItems"></div>
+        <div class="search" style="margin-top:8px"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input class="input" id="rfSearch" placeholder="Buscar ingrediente para agregar…" autocomplete="off"/></div>
+        <div id="rfResults"></div></div>
+      <div class="set-row card" style="margin-bottom:12px"><span class="bold">¿Para cuántas porciones?</span>
+        <div class="stepper"><button data-action="rf-srv" data-d="-1">−</button><b id="rfSrv" style="min-width:26px;text-align:center">${rf.srv}</b><button data-action="rf-srv" data-d="1">+</button></div></div>
+      <div id="rfTotals"></div>
       <div class="field"><label>Preparación (un paso por línea)</label>
-        <textarea class="input" id="rfSteps" rows="4" placeholder="Calienta la paila con un poco de aceite&#10;Agrega los huevos y cocina 3 minutos">${esc(r ? r.steps.join('\n') : '')}</textarea></div>
-      <p class="small bold" style="margin:6px 4px 8px">Valores por 1 porción</p>
-      <div class="grid2">
-        <div class="field"><label>Calorías (kcal)</label><input class="input" id="rfK" type="number" inputmode="decimal" value="${r ? r.k : ''}"/></div>
-        <div class="field"><label>Tiempo (min)</label><input class="input" id="rfT" type="number" inputmode="numeric" value="${r ? r.t : 15}"/></div>
-        <div class="field"><label>Proteína (g)</label><input class="input" id="rfP" type="number" inputmode="decimal" value="${r ? r.p : ''}"/></div>
-        <div class="field"><label>Carbohidratos (g)</label><input class="input" id="rfC" type="number" inputmode="decimal" value="${r ? r.c : ''}"/></div>
-        <div class="field"><label>Grasa (g)</label><input class="input" id="rfG" type="number" inputmode="decimal" value="${r ? r.g : ''}"/></div>
-      </div>
-      <p class="muted tiny" style="margin:-2px 4px 12px">¿No sabes las calorías? Suma los alimentos usando “Agregar comida” para ver cuánto da cada uno, o usa un plato parecido de la lista como referencia.</p>
+        <button class="btn secondary" style="margin-bottom:8px" data-action="rf-gen">✨ Generar preparación automática</button>
+        <textarea class="input" id="rfSteps" rows="6" placeholder="Agrega los ingredientes y toca “Generar preparación”, o escríbela tú">${esc(r ? r.steps.join('\n') : '')}</textarea></div>
+      <div class="field"><label>Tiempo (min)</label><input class="input" id="rfT" type="number" inputmode="numeric" value="${r ? r.t : 15}"/></div>
       <div class="btn-row">
         <button class="btn" data-action="save-recipe">Guardar receta</button>
         ${r ? `<button class="btn danger" data-action="del-recipe" data-id="${esc(r.id)}">Eliminar receta</button>` : ''}
       </div>`);
+    rfRenderItems();
   }
+
+  // Suma de todos los ingredientes (receta completa)
+  function rfSum() {
+    const t = { k: 0, p: 0, c: 0, g: 0, fi: 0, sa: 0, na: 0, az: 0, n: 0 };
+    for (const it of rf.items) {
+      if (it.legacy) continue;
+      const f = foodById(it.fid); if (!f) continue;
+      const n = nutr(f, it.gr), m = foodMicro(f, it.gr) || { fi: 0, sa: 0, na: 0, az: 0 };
+      for (const k of ['k', 'p', 'c', 'g']) t[k] += n[k];
+      for (const k of ['fi', 'sa', 'na', 'az']) t[k] += m[k];
+      t.n++;
+    }
+    return t;
+  }
+  function rfRenderItems() {
+    $('#rfItems').innerHTML = rf.items.length ? `<div class="rf-list">${rf.items.map((it, i) => {
+      if (it.legacy) return `<div class="rf-it legacy"><span class="rf-e">❔</span><div class="grow"><div class="rf-n">${esc(it.name)}${it.q ? ` <span class="muted">· ${esc(it.q)}</span>` : ''}</div>
+        <div class="tiny" style="color:var(--warn)">Sin datos: búscalo para que sume</div></div>
+        <button class="chip" data-action="rf-find" data-i="${i}">🔎 Buscar</button><button class="del" data-action="rf-del" data-i="${i}" aria-label="Quitar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+      const f = foodById(it.fid);
+      return `<div class="rf-it"><span class="rf-e">${esc(f.e || '🍽️')}</span><div class="grow"><div class="rf-n">${esc(f.n)}</div>
+        <div class="tiny muted" data-rfk="${i}">${fmt(f.k * it.gr / 100)} kcal · P ${r0(f.p * it.gr / 100)} g</div></div>
+        <input class="input rf-gr" type="number" inputmode="decimal" min="0" data-rfi="${i}" value="${r0(it.gr)}"/><span class="tiny muted">g</span>
+        <button class="del" data-action="rf-del" data-i="${i}" aria-label="Quitar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+    }).join('')}</div>` : '<p class="muted small" style="margin:0 4px">Busca abajo cada ingrediente que vas a usar y ajusta los gramos 👇</p>';
+    rfRenderResults(); rfRenderTotals();
+  }
+  function rfRenderResults() {
+    const q = norm(rf.q || '');
+    if (!q) { $('#rfResults').innerHTML = ''; return; }
+    const list = allFoods().filter((f) => norm(f.n + ' ' + (f.alt || '')).includes(q))
+      .sort((a, b) => (norm(a.n).startsWith(q) ? 0 : 1) - (norm(b.n).startsWith(q) ? 0 : 1)).slice(0, 8);
+    $('#rfResults').innerHTML = list.length ? `<div class="list" style="margin-top:8px">${list.map((f) => `<button class="li" data-action="rf-add" data-id="${f.id}">
+      <div class="li-e">${esc(f.e || '🍽️')}</div><div class="grow"><div class="li-n">${esc(f.n)}</div><div class="li-d">${esc(f.pn || 'porción')} (${r0(f.por)} g) · ${r0(f.k)} kcal/100 g</div></div>
+      <div class="li-k">＋</div></button>`).join('')}</div>` : '<p class="muted small" style="margin:8px 4px">No lo encontré. Prueba otra palabra o créalo en “Agregar comida → Crear alimento”.</p>';
+  }
+  function rfRenderTotals() {
+    const t = rfSum(), s = rf.srv || 1, legacy = rf.items.filter((x) => x.legacy).length;
+    const useManual = !t.n && rf.manual;
+    const per = useManual ? rf.manual : { k: t.k / s, p: t.p / s, c: t.c / s, g: t.g / s };
+    $('#rfTotals').innerHTML = `<div class="card rf-tot">
+      <div class="row between"><span class="bold">Por porción</span><span class="tiny muted">${useManual ? 'valores guardados antes' : `Receta completa: ${fmt(t.k)} kcal · ${s} ${s === 1 ? 'porción' : 'porciones'}`}</span></div>
+      <div class="nutri-grid" style="margin:10px 0">
+        <div class="ng"><b>${fmt(per.k)}</b><span>kcal</span></div>
+        <div class="ng"><b style="color:var(--prot)">${r1(per.p)}</b><span>Proteína</span></div>
+        <div class="ng"><b style="color:var(--carb)">${r1(per.c)}</b><span>Carbos</span></div>
+        <div class="ng"><b style="color:var(--fat)">${r1(per.g)}</b><span>Grasa</span></div></div>
+      ${t.n ? microRow({ fi: t.fi / s, sa: t.sa / s, na: t.na / s, az: t.az / s }) : ''}
+      ${legacy ? `<p class="tiny" style="color:var(--warn);margin:8px 0 0">${legacy} ${legacy === 1 ? 'ingrediente no tiene' : 'ingredientes no tienen'} datos y no ${legacy === 1 ? 'suma' : 'suman'}. Búscalos para reemplazarlos.</p>` : ''}
+    </div>`;
+  }
+  // Nombre genérico del ingrediente (para la despensa y la lista de compras)
+  function pantryName(f) {
+    const hay = ' ' + norm(f.n + ' ' + (f.alt || '')).replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    let best = '';
+    for (const it of window.PANTRY_ITEMS.flatMap((g) => g.items)) {
+      const n = norm(it);
+      if (hay.includes(' ' + n + ' ') && n.length > best.length) best = it;
+    }
+    return best || f.n.replace(/\s*\(.*?\)\s*/g, ' ').trim().toLowerCase();
+  }
+
+  // ----- Preparación automática -----
+  const KW = {
+    cecina: /\b(jamon|vienesa|salame|longaniza|chorizo|tocino|pate|mortadela|lomito|salchicha|salchichon|arrollado|jamonada)\b/,
+    huevo: /\b(huevo|huevos|clara|omelette)/, ave: /\b(pollo|pavo|trutro|pechuga|alitas|ala)\b/,
+    carne: /\b(vacuno|carne|bistec|lomo|cerdo|chuleta|costillar|cordero|filete|posta|plateada|entrana|hamburguesa|molida|pulpa|osobuco|punta|asado|pernil|malaya|tapapecho)\b/,
+    pescado: /\b(salmon|pescado|merluza|reineta|congrio|corvina|tilapia)\b|jurel fresco/, marisco: /\b(camaron|camarones|calamar|pulpo|choritos|almejas|machas|ostiones|jaiba|locos)\b/,
+    lata: /\b(atun|sardinas|en lata|jurel natural|lata)\b/,
+    arroz: /\barroz\b/, pasta: /\b(pasta|fideos|espagueti|spaghetti|tallarines|corbatitas)\b/, papa: /\b(papa|camote|yuca)\b(?! fritas)/,
+    quinoa: /\b(quinoa|cuscus)\b/, legumbre: /\b(porotos|poroto|lentejas|garbanzos|arvejas|habas|soya|lupines)\b(?! verdes)/,
+    avena: /\b(avena|granola|cereal|chocapic|fitness|trix|zucaritas|corn flakes)\b/, pan: /\b(pan|marraqueta|hallulla|tortilla de trigo|tortillas de trigo|tortilla de maiz|arepa)\b/,
+    cruda: /\b(lechuga|tomate|pepino|rucula|palta|aguacate|repollo|apio|betarraga|palmitos)\b/,
+    cocer: /\b(cebolla|pimiento|zanahoria|zapallo|brocoli|coliflor|espinaca|acelga|champinones|berenjena|porotos verdes|choclo|esparragos|ajo|calabacin)\b/,
+    fruta: /\b(manzana|platano|banano|naranja|frutillas|fresas|arandanos|papaya|pina|mango|uvas|sandia|durazno|pera|kiwi|mandarina|ciruela|cerezas|frambuesas|chirimoya|melon|damasco|tuna|pasas)\b/,
+    leche: /\b(leche|yogur|yoghurt|chamyto)\b/, queso: /\b(queso|quesillo|mozzarella|cheddar|cottage|gauda)\b/,
+    grasa: /\b(aceite|mantequilla)\b(?! de mani)/, semilla: /\b(mani|almendras|nueces|chia|mantequilla de mani)\b/,
+    dulce: /\b(miel|azucar|manjar)\b/, salsa: /\b(salsa|pomarola|mayonesa|ketchup|mostaza|pebre)\b/,
+  };
+  const joinY = (a) => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]);
+  function autoSteps() {
+    const items = rf.items.filter((x) => !x.legacy).map((x) => ({ f: foodById(x.fid), gr: x.gr })).filter((x) => x.f);
+    if (!items.length) return null;
+    const G0 = {}; const used = new Set();
+    for (const it of items) {
+      const h = norm(it.f.n + ' ' + (it.f.alt || ''));
+      let role = null;
+      for (const [k, re] of Object.entries(KW)) if (re.test(h)) { role = k; break; }
+      if (!role && it.f.cat === 'frutaverdura') role = 'cocer';
+      if (!role && it.f.cat === 'cecinas') role = 'cecina';
+      if (!role && it.f.cat === 'carnes') role = 'carne';
+      role = role || 'otro';
+      (G0[role] = G0[role] || []).push(it);
+    }
+    const has = (r) => (G0[r] || []).length > 0;
+    const nm = (r) => (G0[r] || []).map((x) => pantryName(x.f));
+    const proteinRoles = ['ave', 'carne', 'pescado', 'marisco'];
+    const cookedCarb = ['arroz', 'pasta', 'papa', 'quinoa'].some(has);
+    const meat = proteinRoles.some(has);
+    const steps = []; let time = 5;
+    const S1 = (t, min = 0) => { steps.push(t); time = Math.max(time, min + 5); };
+
+    // Batido: solo frutas + leche/yogur (+ avena/semillas)
+    if ((has('fruta') || has('leche')) && !meat && !cookedCarb && !has('huevo') && !has('cocer') && !has('cruda') && !has('pan') && has('leche') && has('fruta') && !has('avena')) {
+      S1(`Lava y pela ${joinY(nm('fruta'))}; córtalo en trozos.`);
+      S1(`Pon en la licuadora la fruta con ${joinY(nm('leche'))}${has('semilla') ? ' y ' + joinY(nm('semilla')) : ''}${has('dulce') ? ' y ' + joinY(nm('dulce')) : ''}.`);
+      S1('Licúa 1 minuto hasta que quede cremoso y sirve frío.');
+      return { steps, time: 5 };
+    }
+    // Desayuno con avena / yogur / fruta
+    if ((has('avena') || (has('leche') && has('fruta')) || (has('fruta') && Object.keys(G0).every((r) => ['fruta', 'semilla', 'dulce', 'leche'].includes(r)))) && !meat && !cookedCarb && !has('huevo')) {
+      if (has('avena') && has('leche')) S1(`Calienta ${joinY(nm('leche'))} y agrega ${joinY(nm('avena'))}; cocina 3–4 minutos revolviendo (o mézclalos en frío y deja toda la noche en el refri).`, 5);
+      else if (has('avena')) S1(`Pon ${joinY(nm('avena'))} en un bowl.`);
+      else if (has('leche')) S1(`Pon ${joinY(nm('leche'))} en un bowl.`);
+      if (has('fruta')) S1(`Lava y pica ${joinY(nm('fruta'))} y agrégalo por encima.`);
+      if (has('semilla') || has('dulce')) S1(`Termina con ${joinY([...nm('semilla'), ...nm('dulce')])}.`);
+      S1('Sirve de inmediato.');
+      return { steps, time };
+    }
+    // Pasos de preparación base
+    if (has('arroz')) S1(`Lava el arroz y sofríelo 1 minuto con unas gotas de aceite; agrega el doble de agua caliente con sal y cocina tapado a fuego bajo 18–20 minutos.`, 20);
+    if (has('pasta')) S1(`Hierve abundante agua con sal y cuece ${joinY(nm('pasta'))} 8–10 minutos; cuela.`, 12);
+    if (has('papa')) S1(`Pela y corta ${joinY(nm('papa'))} en cubos; cuécelos en agua con sal 15–20 minutos (o al horno 30 min a 200 °C).`, 25);
+    if (has('quinoa')) S1(`Lava bien ${joinY(nm('quinoa'))} y cuécela en el doble de agua con sal 15 minutos.`, 15);
+    const cook = nm('cocer');
+    if (cook.length) S1(`Lava y pica ${joinY(cook)}.`);
+    const raw = nm('cruda');
+    const isSalad = raw.length > 0 && !meat && !has('arroz') && !has('pasta') && !has('pan') && !has('salsa') && (!has('huevo') || raw.length >= 2) && (!has('papa') || has('lata') || raw.length >= 2);
+    // Huevos (tortilla / revuelto)
+    if (has('huevo') && !meat && !cookedCarb && !isSalad) {
+      if (cook.length) S1(`Saltea ${joinY(cook)} en un sartén con unas gotas de aceite 3–4 minutos.`, 8);
+      if (has('cecina')) S1(`Pica ${joinY(nm('cecina'))} y agrégalo al sartén 1 minuto.`);
+      S1(`Bate ${joinY(nm('huevo'))} con sal y pimienta y viértelos al sartén a fuego medio.`, 8);
+      S1(has('queso') ? `Cuando estén casi listos, agrega ${joinY(nm('queso'))} para que se derrita.` : 'Revuelve suave (o tapa para hacer tortilla) hasta que cuajen, 3–4 minutos.');
+      if (has('pan')) S1(`Tuesta ${joinY(nm('pan'))} y sirve los huevos encima o al lado.`);
+      if (raw.length) S1(`Acompaña con ${joinY(raw)} fresco, lavado y picado.`);
+      return { steps, time };
+    }
+    // Ensalada
+    if (isSalad) {
+      if (has('huevo')) S1('Cuece los huevos 10 minutos en agua hirviendo, enfríalos, pélalos y córtalos.', 12);
+      if (cook.length) S1(`Cuece al vapor o en agua con sal ${joinY(cook)} 5–7 minutos (choclo, porotos verdes, brócoli) y enfría.`, 10);
+      S1(`Lava, seca y pica ${joinY(raw)}.`);
+      if (has('lata')) S1(`Escurre ${joinY(nm('lata'))}.`);
+      const extras = [...nm('lata'), ...nm('legumbre'), ...nm('queso'), ...nm('cecina'), ...nm('semilla'), ...nm('otro')];
+      S1(`Mezcla todo en un bowl${extras.length ? ': ' + joinY([...raw, ...extras]) : ''}.`);
+      S1(`Aliña con ${has('grasa') ? joinY(nm('grasa')) : 'aceite de oliva'}, limón y sal justo antes de servir.`);
+      return { steps, time };
+    }
+    // Sándwich / pan (sin carne cruda ni huevos)
+    if (has('pan') && !meat && !cookedCarb && !has('huevo')) {
+      S1(`Abre y tuesta ${joinY(nm('pan'))}.`);
+      const palta = raw.filter((x) => /palta|aguacate/.test(norm(x))), otherRaw = raw.filter((x) => !palta.includes(x));
+      const hot = nm('cecina').filter((x) => /vienesa|longaniza|chorizo|salchicha/.test(norm(x)));
+      if (hot.length) S1(`Calienta ${joinY(hot)} en agua hirviendo o a la plancha 5 minutos.`, 8);
+      if (palta.length) S1('Muele la palta con un tenedor, sal y unas gotas de limón.');
+      if (otherRaw.length) S1(`Lava y corta en láminas ${joinY(otherRaw)}.`);
+      if (cook.length) S1(`Saltea ${joinY(cook)} 3–4 minutos con unas gotas de aceite.`, 8);
+      const fill = [...(palta.length ? ['la palta'] : []), ...nm('cecina'), ...nm('queso'), ...nm('lata'), ...otherRaw, ...cook, ...nm('salsa'), ...nm('otro')];
+      S1(fill.length ? `Arma el pan con ${joinY(fill)}.` : 'Sirve el pan tibio.');
+      S1('Sirve de inmediato.');
+      return { steps, time };
+    }
+    // Proteína
+    if (has('ave')) S1(`Condimenta ${joinY(nm('ave'))} con sal, pimienta y comino; dóralo en un sartén con unas gotas de aceite 6–8 minutos por lado hasta que esté bien cocido por dentro.`, 15);
+    if (has('carne')) S1(`Condimenta ${joinY(nm('carne'))} con sal y pimienta y cocínalo en sartén bien caliente${/molida/.test(nm('carne').join(' ')) ? ', desarmándola con una cuchara, 8–10 minutos' : ' 3–5 minutos por lado según el punto que te guste'}.`, 12);
+    if (has('pescado')) S1(`Sazona ${joinY(nm('pescado'))} con sal, pimienta y limón; cocínalo a la plancha 3–4 minutos por lado.`, 10);
+    if (has('marisco')) S1(`Saltea ${joinY(nm('marisco'))} con ajo picado y un poco de aceite 3–4 minutos.`, 8);
+    if (has('cecina')) S1(`Corta ${joinY(nm('cecina'))} y dóralo en el sartén 2 minutos.`);
+    if (has('huevo')) S1(`Fríe o revuelve ${joinY(nm('huevo'))} en un sartén con unas gotas de aceite.`, 8);
+    if (cook.length) S1(`En el mismo sartén, saltea ${joinY(cook)} 4–5 minutos${meat ? ' y vuelve a juntar con la proteína' : ''}.`, 10);
+    if (has('legumbre')) S1(`Agrega ${joinY(nm('legumbre'))} ya cocidos y calienta 5 minutos con un poco de agua o caldo.`, 10);
+    if (has('lata')) S1(`Escurre ${joinY(nm('lata'))} y agrégalo al final.`);
+    if (has('salsa')) S1(`Incorpora ${joinY(nm('salsa'))} y cocina 3–5 minutos más.`, 8);
+    if (has('queso')) S1(`Agrega ${joinY(nm('queso'))} al final para que se derrita.`);
+    if (has('pan')) S1(`Tuesta ${joinY(nm('pan'))} y arma${meat || has('cecina') ? ' el sándwich con la preparación' : ''}.`);
+    if (raw.length) S1(`Lava y pica ${joinY(raw)} y sírvelo fresco como acompañamiento.`);
+    if (has('otro')) S1(`Suma ${joinY(nm('otro'))} al plato.`);
+    const base = [...nm('arroz'), ...nm('pasta'), ...nm('papa'), ...nm('quinoa')];
+    if (base.length) S1(`Sirve ${joinY(base)} con lo preparado encima.`);
+    else S1('Rectifica la sal y sirve caliente.');
+    return { steps, time };
+  }
+
   function saveRecipe() {
-    const n = $('#rfN').value.trim(), kv = $('#rfK').value;
+    const n = $('#rfN').value.trim();
     if (!n) return toast('Ponle un nombre a la receta');
-    if (kv === '' || !(+kv >= 0)) return toast('Ingresa las calorías por porción');
-    const ing = $('#rfIng').value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
-      const opt = /\(opcional\)/i.test(l);
-      l = l.replace(/\(opcional\)/i, '').trim();
-      const m = l.match(/^([^,:\-–]+)[,:\-–]\s*(.+)$/);
-      return { i: (m ? m[1] : l).trim().toLowerCase(), q: m ? m[2].trim() : '', ...(opt ? { opt: true } : {}) };
+    const t = rfSum(), s = rf.srv || 1;
+    if (!t.n && !rf.manual) return toast('Agrega al menos un ingrediente');
+    const per = t.n ? { k: r0(t.k / s), p: r1(t.p / s), c: r1(t.c / s), g: r1(t.g / s) } : rf.manual;
+    const ing = rf.items.map((it) => {
+      if (it.legacy) return { i: it.name, q: it.q || '' };
+      const f = foodById(it.fid);
+      return { i: pantryName(f), q: `${r0(it.gr)} g`, fid: it.fid, gr: it.gr };
     });
-    const steps = $('#rfSteps').value.split('\n').map((l) => l.trim()).filter(Boolean);
+    const steps = $('#rfSteps').value.split('\n').map((l) => l.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
     const meal = ['desayuno', 'almuerzo', 'cena', 'snack'].find((m) => rf.cats.includes(m)) || 'almuerzo';
     const rec = {
       id: rf.id || 'u' + uid(), custom: true, n, e: $('#rfE').value.trim() || '🍽️', t: +$('#rfT').value || 15,
-      k: +kv, p: +$('#rfP').value || 0, c: +$('#rfC').value || 0, g: +$('#rfG').value || 0,
-      cat: rf.cats.length ? [...rf.cats] : ['almuerzo'], meal, ing, steps,
+      ...per, srv: s, cat: rf.cats.length ? [...rf.cats] : ['almuerzo'], meal, ing, steps,
+      ...(t.n ? { mi: [r1(t.fi / s), r1(t.sa / s), r0(t.na / s), r1(t.az / s)] } : {}),
     };
     S.customRecipes = S.customRecipes || [];
     const i = S.customRecipes.findIndex((x) => x.id === rec.id);
     if (i >= 0) S.customRecipes[i] = rec; else S.customRecipes.unshift(rec);
     save(); closeSheet(); ui.tab = 'recetas'; ui.recCat = 'mias'; render();
-    toast(i >= 0 ? 'Receta actualizada' : 'Receta guardada ⭐');
+    toast(i >= 0 ? 'Receta actualizada' : `Receta guardada ⭐ · ${fmt(per.k)} kcal por porción`);
   }
 
   function openPantry() {
@@ -1044,8 +1235,8 @@
         <div class="ng"><b style="color:var(--carb)">${r.c}</b><span>Carbos</span></div>
         <div class="ng"><b style="color:var(--fat)">${r.g}</b><span>Grasa</span></div>
       </div>
-      ${microRow(mvec((window.RMICRO || {})[r.id]))}
-      <div class="card"><div class="bold" style="margin-bottom:4px">Ingredientes</div>
+      ${microRow(mvec(r.mi || (window.RMICRO || {})[r.id]))}
+      <div class="card"><div class="bold" style="margin-bottom:4px">Ingredientes${r.srv > 1 ? ` <span class="muted small">(para ${r.srv} porciones)</span>` : ''}</div>
         <ul class="ing-list">${r.ing.map((x) => {
           const ok = have.has(canon(x.i));
           return `<li><span>${S.pantry.length ? `<span class="${ok ? 'have' : x.opt ? 'muted' : 'miss'}">${ok ? '✓' : x.opt ? '○' : '✗'}</span> ` : ''}${esc(x.i)}${x.opt ? ' <span class="muted tiny">(opcional)</span>' : ''}</span><span class="muted">${esc(x.q)}</span></li>`;
@@ -1485,6 +1676,7 @@
       $('#foodTabs').querySelectorAll('.chip').forEach((b) => b.classList.toggle('on', b === el));
       $('#foodList').innerHTML = foodListHTML();
     },
+    'food-brand': (el) => { addState.brand = el.dataset.b; $('#foodList').innerHTML = foodListHTML(); },
     'pick-food': (el) => openFood(foodById(el.dataset.id), { meal: addState.meal }),
     'unit': (el) => {
       const g = psGrams(); ps.unit = el.dataset.u;
@@ -1602,6 +1794,24 @@
       el.classList.toggle('on', i < 0);
     },
     'save-recipe': saveRecipe,
+    'rf-add': (el) => {
+      const f = foodById(el.dataset.id); if (!f) return;
+      rf.items.push({ fid: f.id, gr: f.por || 100 }); rf.q = ''; $('#rfSearch').value = '';
+      rfRenderItems(); toast(`＋ ${f.n}`);
+    },
+    'rf-del': (el) => { rf.items.splice(+el.dataset.i, 1); rfRenderItems(); },
+    'rf-find': (el) => {
+      const it = rf.items[+el.dataset.i]; rf.items.splice(+el.dataset.i, 1);
+      rf.q = it.name; $('#rfSearch').value = it.name; rfRenderItems(); $('#rfSearch').focus();
+    },
+    'rf-srv': (el) => { rf.srv = Math.min(20, Math.max(1, (rf.srv || 1) + +el.dataset.d)); $('#rfSrv').textContent = rf.srv; rfRenderTotals(); },
+    'rf-gen': () => {
+      const r = autoSteps();
+      if (!r) return toast('Primero agrega ingredientes con la búsqueda');
+      const per = rfSum().k / (rf.srv || 1);
+      $('#rfSteps').value = r.steps.map((x, i) => `${i + 1}. ${x}`).join(NL) + NL + `${r.steps.length + 1}. ${rf.srv === 1 ? `Rinde 1 porción de ≈ ${fmt(per)} kcal.` : `Rinde ${rf.srv} porciones de ≈ ${fmt(per)} kcal cada una.`}`;
+      $('#rfT').value = r.time; toast('✨ Preparación generada, puedes editarla');
+    },
     'del-recipe': (el) => {
       if (!confirm('¿Eliminar esta receta?')) return;
       S.customRecipes = (S.customRecipes || []).filter((r) => r.id !== el.dataset.id);
@@ -1648,6 +1858,13 @@
   document.addEventListener('input', (ev) => {
     const t = ev.target;
     if (t.id === 'recSearch') { ui.recQ = t.value; $('#recList').innerHTML = recListHTML(); return; }
+    if (t.id === 'rfSearch') { rf.q = t.value; rfRenderResults(); return; }
+    if (t.dataset.rfi != null) {
+      const i = +t.dataset.rfi, it = rf.items[i]; it.gr = Math.max(0, parseFloat(t.value) || 0);
+      const f = foodById(it.fid); const el = document.querySelector(`[data-rfk="${i}"]`);
+      if (el) el.textContent = `${fmt(f.k * it.gr / 100)} kcal · P ${r0(f.p * it.gr / 100)} g`;
+      rfRenderTotals(); return;
+    }
     if (t.id === 'foodSearch') { addState.q = t.value; $('#foodList').innerHTML = foodListHTML(); }
     else if (t.id === 'qty') { ps.qty = t.value; updatePortion(); }
     else if (['qK', 'qP', 'qC', 'qG'].includes(t.id)) updateQuick();
