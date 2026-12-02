@@ -506,7 +506,8 @@
     if (opts.grams) { ps.unit = 'g'; ps.qty = r0(opts.grams); } else { ps.unit = 'por'; ps.qty = 1; }
     openSheet(`${sheetTitle(ps.editId ? 'Editar' : 'Porción')}
       <div class="food-hero"><div class="fe">${esc(food.e || '🍽️')}</div><div class="fn">${esc(food.n)}</div>
-        <div class="muted small">${r0(food.k)} kcal por 100 g · ${esc(food.pn || 'porción')} = ${r0(food.por)} g</div></div>
+        <div class="muted small">${r0(food.k)} kcal por 100 g · ${esc(food.pn || 'porción')} = ${r0(food.por)} g</div>
+        ${food.est ? '<div class="tiny" style="color:var(--warn);margin-top:4px">≈ Valores estimados para este tipo de producto. Revisa la etiqueta.</div>' : ''}</div>
       <div class="seg" id="unitSeg">
         <button data-action="unit" data-u="por" class="${ps.unit === 'por' ? 'on' : ''}">Porciones</button>
         <button data-action="unit" data-u="g" class="${ps.unit === 'g' ? 'on' : ''}">Gramos</button>
