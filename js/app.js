@@ -507,7 +507,7 @@
     openSheet(`${sheetTitle(ps.editId ? 'Editar' : 'Porción')}
       <div class="food-hero"><div class="fe">${esc(food.e || '🍽️')}</div><div class="fn">${esc(food.n)}</div>
         <div class="muted small">${r0(food.k)} kcal por 100 g · ${esc(food.pn || 'porción')} = ${r0(food.por)} g</div>
-        ${food.est ? '<div class="tiny" style="color:var(--warn);margin-top:4px">≈ Valores estimados para este tipo de producto. Revisa la etiqueta.</div>' : ''}</div>
+        ${food.off ? '<div class="tiny" style="color:var(--warn);margin-top:4px">Dato de la comunidad (Open Food Facts). Revisa la etiqueta.</div>' : ''}${food.est ? '<div class="tiny" style="color:var(--warn);margin-top:4px">≈ Valores estimados para este tipo de producto. Revisa la etiqueta.</div>' : ''}</div>
       <div class="seg" id="unitSeg">
         <button data-action="unit" data-u="por" class="${ps.unit === 'por' ? 'on' : ''}">Porciones</button>
         <button data-action="unit" data-u="g" class="${ps.unit === 'g' ? 'on' : ''}">Gramos</button>
@@ -1339,7 +1339,7 @@
         <img class="logo-light" src="icons/srm_icono_claro.svg" alt="SRM"/><img class="logo-dark" src="icons/srm_icono_dorado.svg" alt="SRM"/>
         <div><b>SRM Nutri</b><br>Creada por <b>Sebastián Rojas Matus</b><br>© ${new Date().getFullYear()} · Todos los derechos reservados</div>
       </div>
-      <p class="center muted tiny">Los valores nutricionales son aproximados.<br>Consulta a un profesional de salud para un plan personalizado.</p>`;
+      <p class="center muted tiny">Parte de los productos de marcas vienen de <b>Open Food Facts</b> (openfoodfacts.org, licencia ODbL), aportados por la comunidad.<br>Los valores nutricionales son aproximados.<br>Consulta a un profesional de salud para un plan personalizado.</p>`;
   }
 
   // ----- Perfil / bienvenida -----
