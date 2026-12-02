@@ -1339,7 +1339,7 @@
         <img class="logo-light" src="icons/srm_icono_claro.svg" alt="SRM"/><img class="logo-dark" src="icons/srm_icono_dorado.svg" alt="SRM"/>
         <div><b>SRM Nutri</b><br>Creada por <b>Sebastián Rojas Matus</b><br>© ${new Date().getFullYear()} · Todos los derechos reservados</div>
       </div>
-      <p class="center muted tiny">Parte de los productos de marcas vienen de <b>Open Food Facts</b> (openfoodfacts.org, licencia ODbL), aportados por la comunidad.<br>Los valores nutricionales son aproximados.<br>Consulta a un profesional de salud para un plan personalizado.</p>`;
+      <p class="center muted tiny">Parte de los productos de marcas vienen de <b>Open Food Facts</b> (openfoodfacts.org, licencia ODbL), aportados por la comunidad, y de las tablas nutricionales publicadas por los fabricantes en supermercados.<br>Los valores nutricionales son aproximados.<br>Consulta a un profesional de salud para un plan personalizado.</p>`;
   }
 
   // ----- Perfil / bienvenida -----
