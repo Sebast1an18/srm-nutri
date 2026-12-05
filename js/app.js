@@ -1105,7 +1105,9 @@
       return { steps, time };
     }
     // Pasos de preparación base
-    if (has('arroz')) S1(`Lava el arroz y sofríelo 1 minuto con unas gotas de aceite; agrega el doble de agua caliente con sal y cocina tapado a fuego bajo 18–20 minutos.`, 20);
+    const yaCocidos = ['arroz', 'pasta', 'quinoa', 'papa'].flatMap((r) => G0[r] || []).filter((x) => /cocid/.test(norm(x.f.n))).map((x) => `${r0(x.gr)} g de ${pantryName(x.f)}`);
+    if (yaCocidos.length) S1(`Ojo: ${joinY(yaCocidos)} es el peso ya cocido (en crudo se usa bastante menos).`);
+    if (has('arroz'))S1(`Lava el arroz y sofríelo 1 minuto con unas gotas de aceite; agrega el doble de agua caliente con sal y cocina tapado a fuego bajo 18–20 minutos.`, 20);
     if (has('pasta')) S1(`Hierve abundante agua con sal y cuece ${joinY(nm('pasta'))} 8–10 minutos; cuela.`, 12);
     if (has('papa')) S1(`Pela y corta ${joinY(nm('papa'))} en cubos; cuécelos en agua con sal 15–20 minutos (o al horno 30 min a 200 °C).`, 25);
     if (has('quinoa')) S1(`Lava bien ${joinY(nm('quinoa'))} y cuécela en el doble de agua con sal 15 minutos.`, 15);
